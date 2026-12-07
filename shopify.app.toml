@@ -77,6 +77,19 @@ url = "https://search.anotherdev.in/proxy"
 subpath = "anotherdev-search"
 prefix = "apps"
 
+# Storefront network access (required by Shopify from 8 Dec 2026 for apps with a
+# theme app extension or an app proxy). Lists the external servers our
+# storefront code loads from or sends requests to. There are none: the theme
+# extension only calls the app proxy (/apps/anotherdev-search/..., served from
+# the store's own domain) and Shopify's own /products/*.js and /cart/*.js, and
+# its assets are served by Shopify. The web pixel runs in the strict sandbox,
+# which is out of scope. An empty list is a valid declaration.
+# If the storefront ever loads a script, font or API from another host, add its
+# origin here (e.g. "https://cdn.example.com") or Shopify will block it.
+# Docs: https://shopify.dev/docs/apps/build/security/storefront/declare-network-access
+[network_access]
+allowed_sources = []
+
 [pos]
 embedded = false
 
