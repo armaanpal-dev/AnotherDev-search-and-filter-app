@@ -1,4 +1,4 @@
-# Deploying AnotherDev Search to Fly.io
+# Deploying Cloud Search AI to Fly.io
 
 A permanent, always-on host — no tunnels, no `example.com`, survives your PC being off.
 

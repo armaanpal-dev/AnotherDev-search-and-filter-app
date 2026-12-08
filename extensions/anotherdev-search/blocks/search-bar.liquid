@@ -1,5 +1,5 @@
 {% comment %}
-  AnotherDev Search — instant search bar with autocomplete dropdown.
+  Cloud Search AI — instant search bar with autocomplete dropdown.
   Add this app block to your header (or anywhere) via the theme editor.
 {% endcomment %}
 
@@ -39,12 +39,12 @@
   <div class="adsf-dropdown" data-adsf-dropdown hidden role="listbox" aria-label="Search suggestions"></div>
 </div>
 
-{{ 'anotherdev-search.css' | asset_url | stylesheet_tag }}
-<script src="{{ 'anotherdev-search.js' | asset_url }}" defer></script>
+{{ 'cloud-search-ai.css' | asset_url | stylesheet_tag }}
+<script src="{{ 'cloud-search-ai.js' | asset_url }}" defer></script>
 
 {% schema %}
 {
-  "name": "AnotherDev Search Bar",
+  "name": "Cloud Search AI Bar",
   "target": "section",
   "settings": [
     { "type": "text", "id": "placeholder", "label": "Placeholder text", "default": "Search products…" },

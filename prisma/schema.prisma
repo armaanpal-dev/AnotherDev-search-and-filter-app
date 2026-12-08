@@ -1,4 +1,4 @@
-// AnotherDev Search & Filters — data model
+// Cloud Search AI — data model
 // Postgres is the single datastore: it holds app config AND the search index.
 // Full-text (tsvector), fuzzy (pg_trgm) and accent-insensitive (unaccent) search
 // columns/indexes are added by a follow-up raw-SQL migration because Prisma does

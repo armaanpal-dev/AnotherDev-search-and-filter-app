@@ -2,11 +2,11 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Port every feature of the source "AI Search & Filter" app into AnotherDev, keeping AnotherDev's UI and its better implementations.
+**Goal:** Port every feature of the source "AI Search & Filter" app into Cloud Search AI, keeping Cloud Search AI's UI and its better implementations.
 
 **Architecture:** Postgres-only. New features are new Prisma models keyed by `shopId`, pure logic in `app/lib/<area>/*.ts`
 (unit-tested with `node --test` via the repo's existing test harness), admin pages in `app/routes/app.*.tsx` using the existing
-Polaris web-component style, storefront changes in `extensions/anotherdev-search/assets/anotherdev-search.js`.
+Polaris web-component style, storefront changes in `extensions/anotherdev-search/assets/cloud-search-ai.js`.
 Cache gets a Redis-ready interface; nothing requires Redis/Meili.
 
 **Tech Stack:** React Router 7, Prisma 6, Postgres (tsvector, pg_trgm, pgvector), Shopify theme app extension, OpenAI embeddings.

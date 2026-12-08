@@ -18,7 +18,7 @@ jobs:
         image: pgvector/pgvector:pg16
         env:
           POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: anotherdev_search_test
+          POSTGRES_DB: cloud_search_ai_test
         ports: ["5432:5432"]
         options: >-
           --health-cmd pg_isready
@@ -27,8 +27,8 @@ jobs:
           --health-retries 10
 
     env:
-      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/anotherdev_search_test?schema=public
-      DIRECT_URL: postgresql://postgres:postgres@localhost:5432/anotherdev_search_test?schema=public
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/cloud_search_ai_test?schema=public
+      DIRECT_URL: postgresql://postgres:postgres@localhost:5432/cloud_search_ai_test?schema=public
       SHOPIFY_API_KEY: test
       SHOPIFY_API_SECRET: test
       SHOPIFY_APP_URL: https://example.com

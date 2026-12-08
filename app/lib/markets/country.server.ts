@@ -9,7 +9,7 @@
 import prisma from "../../db.server";
 import { apiVersion } from "../../shopify.server";
 
-const TOKEN_TITLE = "AnotherDev Search country availability";
+const TOKEN_TITLE = "Cloud Search AI country availability";
 const MAX_COUNTRIES = 60;
 const MAX_PAGES = 200; // 50k products per country
 

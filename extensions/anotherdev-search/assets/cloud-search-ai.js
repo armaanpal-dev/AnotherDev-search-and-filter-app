@@ -1,4 +1,4 @@
-/* AnotherDev Search & Filters — storefront runtime.
+/* Cloud Search AI — storefront runtime.
    Zero dependencies. Behaviours auto-detected from the DOM:
      [data-adsf-searchbar]    -> instant autocomplete dropdown
      [data-adsf-results-app]  -> faceted results grid with URL-synced state
@@ -830,7 +830,7 @@
   /* ==========================================================================
      Universal "Add to cart" for result cards.
 
-     Ported from the same implementation used by AnotherDev Shoppable Video, so
+     Ported from the same implementation used by our Shoppable Video app, so
      both apps behave identically in a merchant's theme. Goal: behave EXACTLY
      like the theme's own Add to Cart button — respect the merchant's cart
      setting (drawer / popup notification / cart page), render the real cart
@@ -1218,7 +1218,7 @@
         // eslint-disable-next-line no-new-func
         new Function(s.customJs)();
       } catch (e) {
-        if (window.console) console.warn("[AnotherDev] custom JavaScript failed:", e);
+        if (window.console) console.warn("[Cloud Search AI] custom JavaScript failed:", e);
       }
     }
   }

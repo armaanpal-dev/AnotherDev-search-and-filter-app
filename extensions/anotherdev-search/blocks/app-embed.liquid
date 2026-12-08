@@ -1,7 +1,7 @@
 {% comment %}
-  AnotherDev Search — APP EMBED (target: body).
+  Cloud Search AI — APP EMBED (target: body).
   Enabling this activates instant search on the storefront. ALL appearance and
-  behaviour settings live in the app (AnotherDev Search → Settings) and are loaded
+  behaviour settings live in the app (Cloud Search AI → Settings) and are loaded
   live from the app, so there's nothing to configure here.
 {% endcomment %}
 
@@ -21,21 +21,21 @@
   };
 </script>
 
-{{ 'anotherdev-search.css' | asset_url | stylesheet_tag }}
-<script src="{{ 'anotherdev-search.js' | asset_url }}" defer></script>
+{{ 'cloud-search-ai.css' | asset_url | stylesheet_tag }}
+<script src="{{ 'cloud-search-ai.js' | asset_url }}" defer></script>
 
 {% schema %}
 {
-  "name": "AnotherDev Search",
+  "name": "Cloud Search AI",
   "target": "body",
   "settings": [
     {
       "type": "header",
-      "content": "AnotherDev Search & Filters"
+      "content": "Cloud Search AI"
     },
     {
       "type": "paragraph",
-      "content": "Enabled! Instant search is now live on your storefront, including your theme's own search box and search page. Configure the look and behaviour — panel style, colors, fonts, recommendations, hover preview — inside the AnotherDev Search app under Settings. Changes apply automatically."
+      "content": "Enabled! Instant search is now live on your storefront, including your theme's own search box and search page. Configure the look and behaviour — panel style, colors, fonts, recommendations, hover preview — inside the Cloud Search AI app under Settings. Changes apply automatically."
     }
   ]
 }

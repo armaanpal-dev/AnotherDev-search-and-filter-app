@@ -1,4 +1,4 @@
-# Privacy Policy — AnotherDev Search and Filters
+# Privacy Policy — Cloud Search AI
 
 **Effective date:** `[DATE]`
 **Last updated:** `[DATE]`
@@ -16,7 +16,7 @@
 
 ## 1. Who this policy is for
 
-AnotherDev Search and Filters ("the app") is a Shopify app installed by a
+Cloud Search AI ("the app") is a Shopify app installed by a
 merchant onto their Shopify store. This policy covers:
 
 - **Merchants** — the store owner and staff who install and configure the app.

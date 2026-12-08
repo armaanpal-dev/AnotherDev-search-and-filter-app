@@ -1,10 +1,10 @@
 {
   "search_bar": {
-    "name": "AnotherDev Search Bar",
+    "name": "Cloud Search AI Bar",
     "placeholder": "Search products…"
   },
   "search_results": {
-    "name": "AnotherDev Search Results",
+    "name": "Cloud Search AI Results",
     "filters": "Filters",
     "sort": "Sort by",
     "no_results": "No products found."

@@ -1,4 +1,4 @@
-# AnotherDev Search & Filters
+# Cloud Search AI
 
 A fast, self-hosted search & filters app for Shopify. Instant search-as-you-type,
 typo tolerance, faceted filters, merchandising, synonyms, redirects, product
@@ -34,18 +34,18 @@ Running it locally takes a Shopify Partner account and a dev store (see
 | Test requirement | Where it lives | Notes |
 |---|---|---|
 | **Search**: title, vendor, product type, tags | [postgres.server.ts `search()`](app/lib/search/postgres.server.ts#L269), index in [search_index.sql:110](prisma/sql/search_index.sql#L110) | Weighted `tsvector`: title and SKU rank highest, then vendor, type and tags, then description. `pg_trgm` catches typos. This goes beyond the substring match the test asks for |
-| Search without a page reload, debounced | [anotherdev-search.js:676](extensions/anotherdev-search/assets/anotherdev-search.js#L676) | 150 ms debounce ([helper at :95](extensions/anotherdev-search/assets/anotherdev-search.js#L95)) |
-| "No products found" state | [anotherdev-search.js:1455](extensions/anotherdev-search/assets/anotherdev-search.js#L1455) | Also offers a "did you mean" suggestion ([`suggestSpelling`](app/lib/search/postgres.server.ts#L726)) |
+| Search without a page reload, debounced | [cloud-search-ai.js:676](extensions/anotherdev-search/assets/cloud-search-ai.js#L676) | 150 ms debounce ([helper at :95](extensions/anotherdev-search/assets/cloud-search-ai.js#L95)) |
+| "No products found" state | [cloud-search-ai.js:1455](extensions/anotherdev-search/assets/cloud-search-ai.js#L1455) | Also offers a "did you mean" suggestion ([`suggestSpelling`](app/lib/search/postgres.server.ts#L726)) |
 | **Filters**: collection, vendor, colour, size, price, availability | [`buildFilterPredicates`](app/lib/search/postgres.server.ts#L105) | Merchants pick which filters appear in [app.filters.tsx](app/routes/app.filters.tsx). Colour and size come from Shopify variant options |
 | AND across filters, OR within a filter | [`buildFilterPredicates`](app/lib/search/postgres.server.ts#L105) | Black **or** Red, **and** size M |
 | **Dynamic filter counts** | [`computeFacets`](app/lib/search/postgres.server.ts#L583), `whereExcept()` at [:596](app/lib/search/postgres.server.ts#L596) | See [the facet counting rule](#the-facet-counting-rule) below |
-| Clear all and removable chips | [`renderChips`](extensions/anotherdev-search/assets/anotherdev-search.js#L1569) | |
+| Clear all and removable chips | [`renderChips`](extensions/anotherdev-search/assets/cloud-search-ai.js#L1569) | |
 | **Sorting**: price ↑↓, name A→Z and Z→A | [`orderByClause`](app/lib/search/postgres.server.ts#L246) | Also relevance, newest and best-selling. Every sort ends in a stable tiebreaker, so results never reshuffle between pages |
-| **URL state**, shareable and safe to refresh | [`syncUrl`](extensions/anotherdev-search/assets/anotherdev-search.js#L1403), [`readState`](extensions/anotherdev-search/assets/anotherdev-search.js#L1368) | `pushState` on filter and sort changes, `replaceState` while typing |
-| Back and Forward | [popstate handler :1939](extensions/anotherdev-search/assets/anotherdev-search.js#L1939) | |
-| **Responsive** layout, mobile drawer | [`openDrawer`](extensions/anotherdev-search/assets/anotherdev-search.js#L1895) | Traps focus, and closes on Escape or a backdrop click. Merchants choose from four desktop layouts in Settings |
-| *Optional:* autocomplete | [`attachAutocomplete`](extensions/anotherdev-search/assets/anotherdev-search.js#L2003) → [`autocomplete()`](app/lib/search/postgres.server.ts#L760) | Suggests products, collections, pages and queries |
-| *Optional:* recent searches | [`recentSearches`](extensions/anotherdev-search/assets/anotherdev-search.js#L227) | Stored in `localStorage`, and each entry can be removed |
+| **URL state**, shareable and safe to refresh | [`syncUrl`](extensions/anotherdev-search/assets/cloud-search-ai.js#L1403), [`readState`](extensions/anotherdev-search/assets/cloud-search-ai.js#L1368) | `pushState` on filter and sort changes, `replaceState` while typing |
+| Back and Forward | [popstate handler :1939](extensions/anotherdev-search/assets/cloud-search-ai.js#L1939) | |
+| **Responsive** layout, mobile drawer | [`openDrawer`](extensions/anotherdev-search/assets/cloud-search-ai.js#L1895) | Traps focus, and closes on Escape or a backdrop click. Merchants choose from four desktop layouts in Settings |
+| *Optional:* autocomplete | [`attachAutocomplete`](extensions/anotherdev-search/assets/cloud-search-ai.js#L2003) → [`autocomplete()`](app/lib/search/postgres.server.ts#L760) | Suggests products, collections, pages and queries |
+| *Optional:* recent searches | [`recentSearches`](extensions/anotherdev-search/assets/cloud-search-ai.js#L227) | Stored in `localStorage`, and each entry can be removed |
 | *Optional:* pagination | [`search()`](app/lib/search/postgres.server.ts#L269) | Page numbers with a stable order. Page depth is capped, so crawlers can't force full-table scans |
 
 ### The facet counting rule
@@ -74,7 +74,7 @@ in parallel and cached per filter signature
 
 ```
 Shopper types in the theme's search box
-  │  anotherdev-search.js: debounce 150 ms, read state from the URL
+  │  cloud-search-ai.js: debounce 150 ms, read state from the URL
   ▼
 GET /apps/anotherdev-search/search?q=…&filter.color=…     (Shopify App Proxy,
   │                                                         same domain as the store)
@@ -89,7 +89,7 @@ app/lib/search/postgres.server.ts
   │  → merchandising (pin / boost / bury) → sort → page
   │  → computeFacets() with the exclude-own rule
   ▼
-JSON → anotherdev-search.js renders the grid, facets and chips, then updates the URL
+JSON → cloud-search-ai.js renders the grid, facets and chips, then updates the URL
 ```
 
 ### Codebase tour: which file does what
@@ -98,8 +98,8 @@ JSON → anotherdev-search.js renders the grid, facets and chips, then updates t
 
 | File | Responsibility |
 |---|---|
-| [extensions/anotherdev-search/assets/anotherdev-search.js](extensions/anotherdev-search/assets/anotherdev-search.js) | The entire storefront UI: instant search dropdown, results page, facets, chips, sort, URL state, mobile drawer, add to cart, recent searches and voice search. Written in plain JS with no framework, to keep the theme fast |
-| [extensions/anotherdev-search/assets/anotherdev-search.css](extensions/anotherdev-search/assets/anotherdev-search.css) | Widget styles, driven by CSS variables set from the merchant's Settings |
+| [extensions/anotherdev-search/assets/cloud-search-ai.js](extensions/anotherdev-search/assets/cloud-search-ai.js) | The entire storefront UI: instant search dropdown, results page, facets, chips, sort, URL state, mobile drawer, add to cart, recent searches and voice search. Written in plain JS with no framework, to keep the theme fast |
+| [extensions/anotherdev-search/assets/cloud-search-ai.css](extensions/anotherdev-search/assets/cloud-search-ai.css) | Widget styles, driven by CSS variables set from the merchant's Settings |
 | [extensions/anotherdev-search/blocks/app-embed.liquid](extensions/anotherdev-search/blocks/app-embed.liquid) | The single toggle a merchant switches on in the theme editor. It loads the JS and passes in the config |
 | [extensions/anotherdev-search/blocks/](extensions/anotherdev-search/blocks/) | Optional blocks for merchants who want to place the search bar, results or recommendations by hand |
 | [extensions/anotherdev-pixel/src/index.js](extensions/anotherdev-pixel/src/index.js) | A Web Pixel that runs inside checkout and links completed orders back to the search that led to them |
@@ -311,7 +311,7 @@ Prereqs: Node ≥ 20.19, a running Postgres, and a Shopify Partner account + dev
 
 2. **Create DB + schema + search index:**
    ```bash
-   createdb anotherdev_search   # or: psql -c "CREATE DATABASE anotherdev_search;"
+   createdb cloud_search_ai   # or: psql -c "CREATE DATABASE cloud_search_ai;"
    npm run db:setup             # prisma migrate + apply tsvector/trgm/vector indexes
    ```
 
@@ -321,7 +321,7 @@ Prereqs: Node ≥ 20.19, a running Postgres, and a Shopify Partner account + dev
    ```
 
 4. In the Shopify admin: open the app → **Index** → *Run first sync*. Then, in the
-   theme editor, enable the **AnotherDev Search** app embed. That alone activates
+   theme editor, enable the **Cloud Search AI** app embed. That alone activates
    instant search, `/search` takeover and collection filters.
 
 ## Semantic search (optional)

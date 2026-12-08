@@ -1,4 +1,4 @@
-# AnotherDev Search — purchase attribution pixel.
+# Cloud Search AI — purchase attribution pixel.
 #
 # The storefront widget can see a shopper click a result and add it to the cart,
 # and then it goes blind: checkout runs on Shopify's own domain, where no theme
@@ -8,7 +8,7 @@
 api_version = "2025-10"
 
 [[extensions]]
-name = "AnotherDev Search Attribution"
+name = "Cloud Search AI Attribution"
 handle = "anotherdev-pixel"
 uid = "f1d19641-7ee9-e5f3-0e70-0dbd8c6e051eb24df5d2"
 type = "web_pixel_extension"

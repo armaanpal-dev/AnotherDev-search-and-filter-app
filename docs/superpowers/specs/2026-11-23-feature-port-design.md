@@ -4,8 +4,8 @@ Date: 2026-11-23
 Source app: `D:\New folder\ai-filter-search-app\shopify-filter-app` (owner confirmed rights to reuse its code)
 
 ## Intent
-Bring every feature and behaviour of the source app into AnotherDev Search & Filters, one phase at a time,
-keeping AnotherDev's admin and storefront UI, and keeping AnotherDev's implementation wherever it is already
+Bring every feature and behaviour of the source app into Cloud Search AI, one phase at a time,
+keeping Cloud Search AI's admin and storefront UI, and keeping Cloud Search AI's implementation wherever it is already
 better. Hosting stays on Railway, database stays Supabase Postgres.
 
 ## Goals
@@ -19,12 +19,12 @@ better. Hosting stays on Railway, database stays Supabase Postgres.
 - No SoBooster-compatibility specifics unless a merchant needs them.
 
 ## Anti-goals
-- Replacing AnotherDev's UI with the source app's screens.
+- Replacing Cloud Search AI's UI with the source app's screens.
 - Regressing current storefront speed, SEO delivery or the facet-count correctness rule.
 
 ## Constraints
 - Stack: React Router 7, Prisma, Postgres (`tsvector` + `pg_trgm`), Shopify theme extension `anotherdev-search`.
-- Schema keyed by `shopId` (AnotherDev convention), not the source's `shop` string.
+- Schema keyed by `shopId` (Cloud Search AI convention), not the source's `shop` string.
 - Source code is JavaScript; ported code becomes TypeScript in `app/lib/...`.
 
 ## Approaches considered
@@ -52,13 +52,13 @@ Each phase gets its own short plan before code. Order may be changed by the owne
 
 ## Decided: card action setting (Phase 4)
 New setting `cardAction`, chosen by the merchant in Settings:
-- `quick_add` — current AnotherDev behaviour (add-to-cart button, variant handling as today). **Default**, so
+- `quick_add` — current Cloud Search AI behaviour (add-to-cart button, variant handling as today). **Default**, so
   existing shops see no change.
 - `quick_view` — source app's Quick View modal: variant picker, quantity, Ajax add-to-cart using the same
-  cart-drawer handling AnotherDev already has (`addToCartFromButton` / section drawer).
+  cart-drawer handling Cloud Search AI already has (`addToCartFromButton` / section drawer).
 - `none` — card links to the product only.
 
 ## Left to the builder
 - Exact table/column names in the Prisma migrations for each phase.
-- How each source admin screen maps onto existing AnotherDev pages/tabs.
+- How each source admin screen maps onto existing Cloud Search AI pages/tabs.
 - Choosing which behaviour is "better" per feature, noting the call in that phase's plan for owner review.

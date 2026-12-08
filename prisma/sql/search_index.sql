@@ -1,4 +1,4 @@
--- AnotherDev Search — full-text / fuzzy / accent-insensitive / semantic layer.
+-- Cloud Search AI — full-text / fuzzy / accent-insensitive / semantic layer.
 -- Applied AFTER `prisma migrate` creates the base tables.
 -- Idempotent: safe to run repeatedly (used by `npm run db:setup`).
 

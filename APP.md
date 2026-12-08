@@ -1,4 +1,4 @@
-# AnotherDev Search and Filters — complete reference
+# Cloud Search AI — complete reference
 
 Everything the app is, in one document: what it does, how it is built, every
 route, every one of the 65 storefront settings, every environment variable, and
@@ -100,7 +100,7 @@ exist only for the optional revenue-tracking pixel.)
 
 ```
 Shopify Admin (embedded)          Storefront (theme app extension)
-   React Router 7 SSR                anotherdev-search.js + .css
+   React Router 7 SSR                cloud-search-ai.js + .css
    Polaris web components            app embed + 3 optional blocks
           |                                    |
           |  session token auth                |  App Proxy (HMAC verified)
@@ -357,7 +357,7 @@ to add.
 
 ## 9. Add to cart
 
-Shared with AnotherDev Shoppable Video, so both apps behave identically inside a
+Shared with our Shoppable Video app, so both apps behave identically inside a
 merchant's theme. Two rules the implementation is built around:
 
 1. **Once `/cart/add.js` resolves, the add is committed and irreversible.**
@@ -395,10 +395,10 @@ whether to show its own confirmation.
 
 | Block | Type | Notes |
 |---|---|---|
-| `AnotherDev Search` | App embed | The one that has to be on. Enables everything automatic |
-| `AnotherDev Search Bar` | Section block | Optional, hand-placed |
-| `AnotherDev Search Results` | Section block | Optional, hand-placed |
-| `AnotherDev Recommended` | Section block | Recommendation rail |
+| `Cloud Search AI` | App embed | The one that has to be on. Enables everything automatic |
+| `Cloud Search AI Bar` | Section block | Optional, hand-placed |
+| `Cloud Search AI Results` | Section block | Optional, hand-placed |
+| `Cloud Search AI Picks` | Section block | Recommendation rail |
 
 Hand-placed blocks take priority over the automatic behaviour. Block schema
 names are capped at 25 characters by Shopify — exceeding it breaks

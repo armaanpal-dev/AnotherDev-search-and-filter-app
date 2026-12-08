@@ -1,7 +1,7 @@
 # Learn more about configuring your app at https://shopify.dev/docs/apps/tools/cli/configuration
 # client_id is managed by the Shopify CLI — do not change it.
 client_id = "2bd4c8dfc90eafb9c76f96a56733c2cf"
-name = "Another Dev Search and Filter"
+name = "Cloud Search AI"
 handle = "anotherdev-search"
 application_url = "https://search.anotherdev.in"
 embedded = true

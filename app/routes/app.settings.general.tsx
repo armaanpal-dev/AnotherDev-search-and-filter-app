@@ -1127,7 +1127,7 @@ export default function SettingsPage() {
           <s-text color="subdued">
             These settings control the storefront search everywhere. Just make sure the
             app is enabled once, from Online Store, then Themes, then Customize,
-            then App embeds, then <s-text type="strong">AnotherDev Search</s-text>.
+            then App embeds, then <s-text type="strong">Cloud Search AI</s-text>.
             All appearance and behaviour is set here; nothing else to configure in
             the theme.
           </s-text>

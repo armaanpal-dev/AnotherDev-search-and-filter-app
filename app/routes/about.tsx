@@ -22,7 +22,7 @@ export default function About() {
           width={72}
           height={72}
         />
-        <h1 className={styles.heading}>AnotherDev Search &amp; Filters</h1>
+        <h1 className={styles.heading}>Cloud Search AI</h1>
         <p className={styles.text}>
           Fast, typo-tolerant search and faceted filters for your Shopify store —
           so shoppers find the right product in fewer clicks.

@@ -1,5 +1,5 @@
 {
-  "name": "anotherdev-search",
+  "name": "cloud-search-ai",
   "private": true,
   "scripts": {
     "build": "react-router build",

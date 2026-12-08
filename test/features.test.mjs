@@ -179,7 +179,7 @@ test("emptySearchProductIds keeps numeric ids only", () => {
 /* ------------------------------------------------------------ theme setup */
 const theme = await bundleModule("../app/lib/theme", "theme");
 test("embedEnabled reads settings_data.json", () => {
-  const t = `shopify://apps/anotherdev/blocks/app-embed/${theme.EXTENSION_UID}`;
+  const t = `shopify://apps/cloud-search-ai/blocks/app-embed/${theme.EXTENSION_UID}`;
   assert.equal(theme.embedEnabled(`/* c */ {"current":{"blocks":{"1":{"type":"${t}","disabled":false}}}}`), true);
   assert.equal(theme.embedEnabled(`{"current":{"blocks":{"1":{"type":"${t}","disabled":true}}}}`), false);
   assert.equal(theme.embedEnabled(`{"current":{"blocks":{}}}`), false);

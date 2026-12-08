@@ -198,7 +198,7 @@ export default function Dashboard() {
 
       <s-section padding="none">
         <BrandHero
-          title="AnotherDev Search & Filters"
+          title="Cloud Search AI"
           subtitle={
             d.synced
               ? `${d.productCount.toLocaleString()} products searchable · ${d.searches7d.toLocaleString()} searches in the last 7 days`

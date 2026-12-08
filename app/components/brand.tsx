@@ -1,7 +1,7 @@
 // Brand layer for the admin.
 //
 // Polaris web components take no custom colours, so the few places that carry
-// the AnotherDev brand (the dashboard hero, metric accents, hub icons, setup
+// the Cloud Search AI brand (the dashboard hero, metric accents, hub icons, setup
 // progress) are styled here and nowhere else. Colours come from the app icon
 // (public/icon.svg): navy #101336 and the pink-to-violet gradient.
 
@@ -54,7 +54,7 @@ export const ACCENTS = {
 } as const;
 export type Accent = keyof typeof ACCENTS;
 
-/** The AnotherDev mark, same shape as the app icon. */
+/** The Cloud Search AI mark, same shape as the app icon. */
 export function BrandMark({ size = 44 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 1024 1024" aria-hidden="true">

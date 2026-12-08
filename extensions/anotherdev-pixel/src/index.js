@@ -1,4 +1,4 @@
-/* AnotherDev Search — purchase attribution.
+/* Cloud Search AI — purchase attribution.
 
    Runs in Shopify's strict web-pixel sandbox, which means: no window, no DOM,
    no access to the storefront's localStorage, and an allowlist of APIs. Two of

@@ -1,4 +1,4 @@
-# Fly.io config for AnotherDev Search & Filters.
+# Fly.io config for Cloud Search AI.
 # Change `app` to a globally-unique name if this one is taken.
 app = "anotherdev-search"
 primary_region = "sin"  # Singapore — close to the Supabase ap-southeast-1 DB

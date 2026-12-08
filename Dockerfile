@@ -1,4 +1,4 @@
-# AnotherDev Search & Filters — production image for Railway / Fly.io / any
+# Cloud Search AI — production image for Railway / Fly.io / any
 # container host.
 FROM node:20-alpine
 
