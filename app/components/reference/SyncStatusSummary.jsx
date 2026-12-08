@@ -10,7 +10,7 @@ export default function SyncStatusSummary({status, queueState, progress, complet
       <p>The scan includes all Shopify product statuses. Draft, archived and unpublished products are inspected but excluded from storefront storage.</p>
       {state.percent !== null && <div>
         <div role="progressbar" aria-label="Product scan progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={state.percent} style={{height: 8, maxWidth: 340, background: '#e2e8f0', borderRadius: 8}}>
-          <div style={{width: `${state.percent}%`, height: '100%', background: state.verified ? '#16a34a' : status === 'FAILED' ? '#dc2626' : '#7c3aed', borderRadius: 8}} />
+          <div style={{width: `${state.percent}%`, height: '100%', background: state.verified ? '#16a34a' : status === 'FAILED' ? '#dc2626' : '#8C5CFF', borderRadius: 8}} />
         </div>
         <p>{state.percent}% of the product scan. This is not a catalog coverage or freshness percentage.</p>
       </div>}

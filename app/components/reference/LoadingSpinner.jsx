@@ -4,8 +4,8 @@ export default function LoadingSpinner({ text = "Loading...", size = "40px" }) {
       <div className="custom-spinner" style={{
         width: size,
         height: size,
-        border: '4px solid rgba(91, 33, 182, 0.1)',
-        borderTop: '4px solid #5B21B6',
+        border: '4px solid rgba(107,63,224, 0.1)',
+        borderTop: '4px solid #6B3FE0',
         borderRadius: '50%',
         animation: 'spin 1s linear infinite',
       }}></div>

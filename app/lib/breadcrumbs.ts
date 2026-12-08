@@ -35,15 +35,14 @@ function locate(path: string, q: URLSearchParams): { section: Section; page: str
     case "/app/search":
       return { section: "search", page: null };
     case "/app/search-tools":
-      return {
-        section: "search",
-        page:
-          view === "banners" ? "Banners"
-          : view === "blacklist" ? "Blacklist suggestions"
-          : view === "empty" ? "Empty search"
-          : "Search tools",
-      };
-    case "/app/synonyms":
+      return { section: "search", page: "Empty search products" };
+    case "/app/search/blacklist":
+      return { section: "search", page: "Blacklist suggestions" };
+    case "/app/search/redirects":
+      return { section: "search", page: "Page redirects" };
+    case "/app/search/banners":
+      return { section: "search", page: "Banners" };
+    case "/app/search/synonyms":
       return { section: "search", page: "Synonyms" };
     case "/app/preview":
       return { section: "search", page: "Test search" };

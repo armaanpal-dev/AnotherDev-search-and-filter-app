@@ -154,29 +154,29 @@ export default function SettingsOverview() {
           .sov-card {
             background: #ffffff;
             border-radius: 16px;
-            border: 1px solid #ede9fe;
+            border: 1px solid #EFE8FF;
             display: flex;
             overflow: hidden;
             cursor: pointer;
             transition: transform 0.28s cubic-bezier(0.16,1,0.3,1),
                         box-shadow 0.28s cubic-bezier(0.16,1,0.3,1),
                         border-color 0.28s ease;
-            box-shadow: 0 1px 3px rgba(91,33,182,0.06),
+            box-shadow: 0 1px 3px rgba(107,63,224,0.06),
                         0 1px 8px rgba(0,0,0,0.04);
           }
 
           .sov-card:hover {
             transform: translateY(-4px);
-            box-shadow: 0 4px 12px rgba(91,33,182,0.10),
+            box-shadow: 0 4px 12px rgba(107,63,224,0.10),
                         0 1px 4px rgba(0,0,0,0.04);
-            border-color: #a5b4fc;
+            border-color: #FF8DB8;
           }
 
           /* ✨ Coming Soon Card ✨ */
           .sov-card-soon {
             background: #fafafa;
             border-radius: 16px;
-            border: 1.5px dashed #d8b4fe;
+            border: 1.5px dashed #D9C8FF;
             display: flex;
             overflow: hidden;
             cursor: not-allowed;
@@ -189,13 +189,13 @@ export default function SettingsOverview() {
             position: absolute;
             top: 11px;
             right: -22px;
-            background: linear-gradient(90deg, #7C3AED, #5B21B6);
+            background: linear-gradient(90deg, #FF4B8F 0%, #8C5CFF 100%);
             color: #ffffff;
             font-size: 9px;
             font-weight: 800;
             letter-spacing: 0.8px;
             z-index: 10;
-            box-shadow: 0 2px 6px rgba(91,33,182,0.3);
+            box-shadow: 0 2px 6px rgba(107,63,224,0.3);
             transform: rotate(45deg);
             padding: 4px 30px;
             text-align: center;
@@ -203,7 +203,7 @@ export default function SettingsOverview() {
 
           /* Mute the coming soon card content */
           .sov-card-soon .sov-panel {
-            background: linear-gradient(160deg, #a78bfa 0%, #c4b5fd 100%);
+            background: linear-gradient(160deg, #FF9CC2 0%, #C3A8FF 100%);
             opacity: 0.7;
           }
 
@@ -218,14 +218,14 @@ export default function SettingsOverview() {
           }
 
           .sov-card-soon .sov-desc {
-            color: #c4b5fd;
+            color: #C9B3FF;
           }
 
           /* ✨ Gradient Panel (shared) ✨ */
           .sov-panel {
             width: 72px;
             flex-shrink: 0;
-            background: linear-gradient(160deg, #5B21B6 0%, #7C3AED 100%);
+            background: linear-gradient(160deg, #FF4B8F 0%, #8C5CFF 100%);
             display: flex;
             align-items: center;
             justify-content: center;
@@ -294,11 +294,11 @@ export default function SettingsOverview() {
             letter-spacing: 0.7px;
             padding: 3px 8px;
             border-radius: 20px;
-            background: #ede9fe;
-            color: #5B21B6;
+            background: #EFE8FF;
+            color: #6B3FE0;
             white-space: nowrap;
             flex-shrink: 0;
-            border: 1px solid #ddd6fe;
+            border: 1px solid #E2D6FF;
           }
 
           .sov-desc {
@@ -316,19 +316,19 @@ export default function SettingsOverview() {
             gap: 5px;
             padding: 5px 13px;
             border-radius: 20px;
-            background: #f5f3ff;
-            border: 1px solid #ddd6fe;
+            background: #F8F4FF;
+            border: 1px solid #E2D6FF;
             font-size: 11.5px;
             font-weight: 600;
-            color: #5B21B6;
+            color: #6B3FE0;
             cursor: pointer;
             transition: all 0.22s cubic-bezier(0.16,1,0.3,1);
             align-self: flex-start;
           }
 
           .sov-card:hover .sov-btn {
-            background: #5B21B6;
-            border-color: #5B21B6;
+            background: #6B3FE0;
+            border-color: #6B3FE0;
             color: #ffffff;
             gap: 8px;
             padding-right: 10px;
@@ -365,11 +365,11 @@ export default function SettingsOverview() {
             gap: 6px;
             padding: 5px 12px;
             border-radius: 8px;
-            background: linear-gradient(90deg, #f5f3ff, #ede9fe);
-            border: 1px solid #ddd6fe;
+            background: linear-gradient(90deg, #FFF1F7, #F1EAFF);
+            border: 1px solid #E2D6FF;
             font-size: 11px;
             font-weight: 700;
-            color: #7C3AED;
+            color: #8C5CFF;
             letter-spacing: 0.4px;
             align-self: flex-start;
           }

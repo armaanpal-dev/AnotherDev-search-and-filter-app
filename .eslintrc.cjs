@@ -55,8 +55,36 @@ module.exports = {
 
     // UI copied from the reference app: plain JSX without prop-types.
     {
-      files: ["app/components/reference/**/*.jsx", "app/routes/**/*.jsx"],
-      rules: { "react/prop-types": "off" },
+      // Copied as written so the screens behave exactly like the reference app.
+      // Its style and React-compiler hints are reported as warnings, not
+      // errors, so they stay visible without forcing a rewrite of its logic.
+      files: [
+        "app/components/reference/**/*.{js,jsx}",
+        "app/routes/**/*.jsx",
+        "app/lib/reference/**/*.js",
+      ],
+      rules: {
+        "react/prop-types": "off",
+        "react-hooks/set-state-in-effect": "warn",
+        "react-hooks/refs": "warn",
+        "react-hooks/purity": "warn",
+        "react-hooks/immutability": "warn",
+        "react-hooks/static-components": "warn",
+        "react-hooks/preserve-manual-memoization": "warn",
+        "react/no-unescaped-entities": "warn",
+        "no-unused-vars": "warn",
+        "jsx-a11y/label-has-associated-control": ["warn", { depth: 4 }],
+        "jsx-a11y/click-events-have-key-events": "warn",
+        "jsx-a11y/no-static-element-interactions": "warn",
+        "jsx-a11y/no-noninteractive-element-interactions": "warn",
+        "jsx-a11y/no-autofocus": "warn",
+        "jsx-a11y/anchor-is-valid": "warn",
+      },
+    },
+    // Reference validators reject control characters on purpose.
+    {
+      files: ["app/lib/reference/**/*.js"],
+      rules: { "no-control-regex": "off" },
     },
 
     // Typescript

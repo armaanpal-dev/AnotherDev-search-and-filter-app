@@ -174,7 +174,7 @@ export default function SyncPage() {
           <s-text color="subdued">
             Once products are indexed, tune relevance in{" "}
             <s-link href="/app/filters/manage">Filters</s-link> and{" "}
-            <s-link href="/app/synonyms">Synonyms</s-link>, then check{" "}
+            <s-link href="/app/search/synonyms">Synonyms</s-link>, then check{" "}
             <s-link href="/app/analytics">Analytics</s-link> for searches that
             returned nothing.
           </s-text>

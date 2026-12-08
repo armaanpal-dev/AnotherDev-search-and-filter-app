@@ -8,7 +8,7 @@ import { ensureShop } from "../lib/shop.server";
 import { getPlanStatus } from "../lib/billing.server";
 import { invalidateShopConfig } from "../lib/search/config.server";
 import prisma from "../db.server";
-import { BrandStyles } from "../components/chrome";
+import { Breadcrumbs, BrandStyles } from "../components/chrome";
 import AdminLoadingBoundary from "../components/reference/AdminLoadingBoundary";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
@@ -48,6 +48,7 @@ export default function App() {
       </s-app-nav>
       <BrandStyles />
       <AdminLoadingBoundary>
+        <Breadcrumbs />
         <Outlet />
       </AdminLoadingBoundary>
     </AppProvider>

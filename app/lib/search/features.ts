@@ -1,6 +1,6 @@
-// Pure logic for the features ported from the source "AI Search & Filter" app:
-// search banners, suggestion blacklist, multi-query lists, size ordering, merged
-// filter values, per-collection filter groups and Quick View variant selection.
+// Pure logic for search and filter features: search banners, suggestion
+// blacklist, multi-query lists, size ordering, merged filter values,
+// per-collection filter groups and Quick View variant selection.
 // No DB access here, so all of it is unit-tested in test/features.test.mjs.
 import { normalizeQuery } from "./normalize";
 import type { FacetValue, FilterSelection } from "./types";

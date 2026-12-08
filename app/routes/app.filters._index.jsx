@@ -2,7 +2,7 @@ import { useNavigate } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { authenticate } from "../shopify.server";
 
-const BRAND = "#5B21B6";
+const BRAND = "#6B3FE0";
 
 export const loader = async ({ request }) => {
   await authenticate.admin(request);
@@ -99,28 +99,28 @@ export default function FiltersOverview() {
           .fov-card {
             background: #ffffff;
             border-radius: 16px;
-            border: 1px solid #ede9fe;
+            border: 1px solid #EFE8FF;
             display: flex;
             overflow: hidden;
             cursor: pointer;
             transition: transform 0.28s cubic-bezier(0.16,1,0.3,1),
                         box-shadow 0.28s cubic-bezier(0.16,1,0.3,1),
                         border-color 0.28s ease;
-            box-shadow: 0 1px 3px rgba(91,33,182,0.06),
+            box-shadow: 0 1px 3px rgba(107,63,224,0.06),
                         0 1px 8px rgba(0,0,0,0.04);
           }
 
           .fov-card:hover {
             transform: translateY(-4px);
-            box-shadow: 0 4px 12px rgba(91,33,182,0.10),
+            box-shadow: 0 4px 12px rgba(107,63,224,0.10),
                         0 1px 4px rgba(0,0,0,0.04);
-            border-color: #a5b4fc;
+            border-color: #FF8DB8;
           }
 
           .fov-panel {
             width: 72px;
             flex-shrink: 0;
-            background: linear-gradient(160deg, #5B21B6 0%, #7C3AED 100%);
+            background: linear-gradient(160deg, #FF4B8F 0%, #8C5CFF 100%);
             display: flex;
             align-items: center;
             justify-content: center;
@@ -190,11 +190,11 @@ export default function FiltersOverview() {
             letter-spacing: 0.7px;
             padding: 3px 8px;
             border-radius: 20px;
-            background: #ede9fe;
-            color: #5B21B6;
+            background: #EFE8FF;
+            color: #6B3FE0;
             white-space: nowrap;
             flex-shrink: 0;
-            border: 1px solid #e0e7ff;
+            border: 1px solid #EDE5FF;
           }
 
           .fov-desc {
@@ -211,19 +211,19 @@ export default function FiltersOverview() {
             gap: 5px;
             padding: 5px 13px;
             border-radius: 20px;
-            background: #f5f3ff;
-            border: 1px solid #ddd6fe;
+            background: #F8F4FF;
+            border: 1px solid #E2D6FF;
             font-size: 11.5px;
             font-weight: 600;
-            color: #5B21B6;
+            color: #6B3FE0;
             cursor: pointer;
             transition: all 0.22s cubic-bezier(0.16,1,0.3,1);
             align-self: flex-start;
           }
 
           .fov-card:hover .fov-btn {
-            background: #5B21B6;
-            border-color: #5B21B6;
+            background: #6B3FE0;
+            border-color: #6B3FE0;
             color: #ffffff;
             gap: 8px;
             padding-right: 10px;

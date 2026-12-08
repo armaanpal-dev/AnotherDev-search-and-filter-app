@@ -199,7 +199,7 @@ export default function Index() {
           .dash-section-title {
             font-size: 18px;
             font-weight: 700;
-            color: #1E1B4B;
+            color: #101336;
             margin: 32px 0 16px 0;
             font-family: "Inter", sans-serif;
           }
@@ -222,7 +222,7 @@ export default function Index() {
           .sov-card {
             background: #ffffff;
             border-radius: 16px;
-            border: 1px solid #ede9fe;
+            border: 1px solid #EFE8FF;
             display: flex;
             flex-direction: column;
             overflow: hidden;
@@ -230,7 +230,7 @@ export default function Index() {
             transition: transform 0.28s cubic-bezier(0.16,1,0.3,1),
                         box-shadow 0.28s cubic-bezier(0.16,1,0.3,1),
                         border-color 0.28s ease;
-            box-shadow: 0 1px 3px rgba(91,33,182,0.06),
+            box-shadow: 0 1px 3px rgba(107,63,224,0.06),
                         0 1px 8px rgba(0,0,0,0.04);
             min-height: 200px;
             position: relative;
@@ -238,16 +238,16 @@ export default function Index() {
 
           .sov-card:hover {
             transform: translateY(-4px);
-            box-shadow: 0 4px 12px rgba(91,33,182,0.10),
+            box-shadow: 0 4px 12px rgba(107,63,224,0.10),
                         0 1px 4px rgba(0,0,0,0.04);
-            border-color: #a5b4fc;
+            border-color: #FF8DB8;
           }
 
           /* âœ¨ Coming Soon Card âœ¨ */
           .sov-card-soon {
             background: #fafafa;
             border-radius: 16px;
-            border: 1.5px dashed #d8b4fe;
+            border: 1.5px dashed #D9C8FF;
             display: flex;
             flex-direction: column;
             overflow: hidden;
@@ -262,13 +262,13 @@ export default function Index() {
             position: absolute;
             top: 11px;
             right: -22px;
-            background: linear-gradient(90deg, #7C3AED, #5B21B6);
+            background: linear-gradient(90deg, #FF4B8F 0%, #8C5CFF 100%);
             color: #ffffff;
             font-size: 9px;
             font-weight: 800;
             letter-spacing: 0.8px;
             z-index: 10;
-            box-shadow: 0 2px 6px rgba(91,33,182,0.3);
+            box-shadow: 0 2px 6px rgba(107,63,224,0.3);
             transform: rotate(45deg);
             padding: 4px 30px;
             text-align: center;
@@ -279,7 +279,7 @@ export default function Index() {
             color: #9ca3af;
           }
           .sov-card-soon .sov-card-desc {
-            color: #c4b5fd;
+            color: #C9B3FF;
           }
 
           .sov-card-soon .sov-card-icon {
@@ -294,11 +294,11 @@ export default function Index() {
             gap: 6px;
             padding: 6px 14px;
             border-radius: 8px;
-            background: linear-gradient(90deg, #f5f3ff, #ede9fe);
-            border: 1px solid #ddd6fe;
+            background: linear-gradient(90deg, #FFF1F7, #F1EAFF);
+            border: 1px solid #E2D6FF;
             font-size: 12px;
             font-weight: 700;
-            color: #7C3AED;
+            color: #8C5CFF;
             letter-spacing: 0.4px;
             align-self: flex-start;
           }
@@ -327,17 +327,17 @@ export default function Index() {
             width: 36px;
             height: 36px;
             border-radius: 10px;
-            background: linear-gradient(135deg, #f3e8ff 0%, #ede9fe 100%);
+            background: linear-gradient(135deg, #FCE7F1 0%, #EFE8FF 100%);
             display: flex;
             align-items: center;
             justify-content: center;
-            color: #5B21B6;
+            color: #6B3FE0;
             flex-shrink: 0;
             transition: all 0.3s ease;
           }
 
           .sov-card:hover .sov-card-icon {
-            background: #5B21B6;
+            background: #6B3FE0;
             color: #ffffff;
             transform: scale(1.05);
           }
@@ -345,7 +345,7 @@ export default function Index() {
           .sov-card-title {
             font-size: 15px;
             font-weight: 700;
-            color: #1e1b4b;
+            color: #101336;
             margin: 0;
             line-height: 1.3;
           }
@@ -362,7 +362,7 @@ export default function Index() {
           .sov-btn {
             background: #f8fafc;
             border: 1px solid #e2e8f0;
-            color: #5B21B6;
+            color: #6B3FE0;
             font-size: 13px;
             font-weight: 600;
             padding: 8px 16px;
@@ -375,16 +375,16 @@ export default function Index() {
           }
 
           .sov-card:hover .sov-btn {
-            background: #f3e8ff;
-            border-color: #d8b4fe;
-            color: #4c1d95;
+            background: #FCE7F1;
+            border-color: #D9C8FF;
+            color: #4E2BB8;
           }
 
           /* Text link CTA */
           .sov-link-btn {
             background: none;
             border: none;
-            color: #5B21B6;
+            color: #6B3FE0;
             font-size: 13px;
             font-weight: 600;
             padding: 0;
@@ -397,7 +397,7 @@ export default function Index() {
           }
 
           .sov-card:hover .sov-link-btn {
-            color: #7C3AED;
+            color: #8C5CFF;
             gap: 8px;
           }
         `,
@@ -424,20 +424,20 @@ export default function Index() {
             <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "16px", marginBottom: "28px" }}>
 
               {[
-                { label: "Total Products",      value: shopifyStats.totalProducts,      dot: "#1E1B4B", icon: "📦" },
+                { label: "Total Products",      value: shopifyStats.totalProducts,      dot: "#101336", icon: "📦" },
                 { label: "Active",              value: shopifyStats.activeProducts,     dot: "#16a34a", icon: "●" },
                 { label: "Draft",               value: shopifyStats.draftProducts,      dot: "#d97706", icon: "●" },
                 { label: "Archived",            value: shopifyStats.archivedProducts,   dot: "#94a3b8", icon: "●" },
-                { label: "Total Collections",   value: shopifyStats.allCollections,     dot: "#7c3aed", icon: "📁" },
+                { label: "Total Collections",   value: shopifyStats.allCollections,     dot: "#8C5CFF", icon: "📁" },
                 { label: "Published",           value: shopifyStats.publishedCollections, dot: "#2563eb", icon: "●" },
                 { label: "Smart Collections",   value: shopifyStats.smartCollections,   dot: "#e11d48", icon: "⚡" },
-                { label: "Database product rows",        value: syncedProductsCount,             dot: "#5B21B6", icon: "✓",  highlight: true },
+                { label: "Database product rows",        value: syncedProductsCount,             dot: "#6B3FE0", icon: "✓",  highlight: true },
               ].map(({ label, value, dot, icon, highlight }) => (
                 <div
                   key={label}
                   style={{
-                    background: highlight ? "rgba(91,33,182,0.04)" : "#ffffff",
-                    border: highlight ? "1px solid rgba(91,33,182,0.2)" : "1px solid #e8edf2",
+                    background: highlight ? "rgba(107,63,224,0.04)" : "#ffffff",
+                    border: highlight ? "1px solid rgba(107,63,224,0.2)" : "1px solid #e8edf2",
                     borderRadius: "14px",
                     padding: "20px 20px 18px",
                     display: "flex",
@@ -451,7 +451,7 @@ export default function Index() {
                     <span style={{ fontSize: "13px", color: "#64748b", fontWeight: "500" }}>{label}</span>
                   </div>
                   {/* Big number */}
-                  <div style={{ fontSize: "30px", fontWeight: "800", color: highlight ? "#5B21B6" : "#1E1B4B", letterSpacing: "-0.5px", lineHeight: 1 }}>
+                  <div style={{ fontSize: "30px", fontWeight: "800", color: highlight ? "#6B3FE0" : "#101336", letterSpacing: "-0.5px", lineHeight: 1 }}>
                     {value.toLocaleString()}
                   </div>
                 </div>
@@ -466,8 +466,8 @@ export default function Index() {
         <div
           style={{
             background:
-              "linear-gradient(135deg, rgba(91, 33, 182, 0.05) 0%, rgba(124, 58, 237, 0.02) 100%)",
-            border: "1px solid rgba(91, 33, 182, 0.1)",
+              "linear-gradient(135deg, rgba(107,63,224, 0.05) 0%, rgba(140,92,255, 0.02) 100%)",
+            border: "1px solid rgba(107,63,224, 0.1)",
             borderRadius: "16px",
             padding: "24px 32px",
             display: "block",
@@ -478,7 +478,7 @@ export default function Index() {
               style={{
                 fontSize: "18px",
                 fontWeight: "700",
-                color: "#1E1B4B",
+                color: "#101336",
                 margin: "0 0 8px 0",
               }}
             >
@@ -499,14 +499,14 @@ export default function Index() {
             />
           </div>
 
-          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "10px", marginTop: "20px", paddingTop: "18px", borderTop: "1px solid rgba(91, 33, 182, 0.12)" }}>
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "10px", marginTop: "20px", paddingTop: "18px", borderTop: "1px solid rgba(107,63,224, 0.12)" }}>
             <button
               onClick={triggerSync}
               disabled={isSyncing}
               style={{
                 background: isSyncing ? "#9333ea" : "#ffffff",
-                color: isSyncing ? "#ffffff" : "#5B21B6",
-                border: isSyncing ? "none" : "1px solid #d8b4fe",
+                color: isSyncing ? "#ffffff" : "#6B3FE0",
+                border: isSyncing ? "none" : "1px solid #D9C8FF",
                 padding: "10px 20px",
                 borderRadius: "10px",
                 fontSize: "14px",
@@ -514,7 +514,7 @@ export default function Index() {
                 cursor: isSyncing ? "not-allowed" : "pointer",
                 boxShadow: isSyncing
                   ? "none"
-                  : "0 2px 8px rgba(91, 33, 182, 0.08)",
+                  : "0 2px 8px rgba(107,63,224, 0.08)",
                 transition: "all 0.2s ease",
                 display: "flex",
                 alignItems: "center",
@@ -522,14 +522,14 @@ export default function Index() {
               }}
               onMouseEnter={(e) => {
                 if (!isSyncing) {
-                  e.currentTarget.style.background = "#f3e8ff";
+                  e.currentTarget.style.background = "#FCE7F1";
                   e.currentTarget.style.borderColor = "#c084fc";
                 }
               }}
               onMouseLeave={(e) => {
                 if (!isSyncing) {
                   e.currentTarget.style.background = "#ffffff";
-                  e.currentTarget.style.borderColor = "#d8b4fe";
+                  e.currentTarget.style.borderColor = "#D9C8FF";
                 }
               }}
             >
@@ -583,7 +583,7 @@ export default function Index() {
               <button
                 onClick={triggerForceSync}
                 style={{
-                  background: "#7c3aed",
+                  background: "#8C5CFF",
                   color: "#ffffff",
                   border: "none",
                   padding: "10px 16px",
@@ -934,7 +934,7 @@ export default function Index() {
               </p>
               <button
                 className="sov-link-btn"
-                onClick={() => navigate("/app/synonyms")}
+                onClick={() => navigate("/app/search/synonyms")}
               >
                 Manage synonyms
                 <svg

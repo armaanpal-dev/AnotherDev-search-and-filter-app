@@ -81,6 +81,12 @@ export interface ShopConfig {
 const CACHE_TTL_MS = 30_000;
 const cache = new TtlCache<ShopConfig>(CACHE_TTL_MS, 500);
 
+/** Domain for a Shop.id; the reference-shaped tables are keyed by domain. */
+async function shopDomain(shopId: string): Promise<string> {
+  const row = await prisma.shop.findUnique({ where: { id: shopId }, select: { domain: true } });
+  return row?.domain ?? "";
+}
+
 export function invalidateShopConfig(shopId: string) {
   cache.delete(shopId);
   // Facet counts are derived from this config (which facets are enabled), so a
@@ -139,10 +145,19 @@ async function loadShopConfig(shopId: string): Promise<ShopConfig> {
   const [shop, synonyms, redirects, rules, filters, collections, presets, banners, blacklist, sizes, merges, groups] = await Promise.all([
     prisma.shop.findUnique({
       where: { id: shopId },
-      select: { planName: true, settings: true, searchLanguage: true },
+      select: { planName: true, settings: true, searchLanguage: true, domain: true },
     }),
-    prisma.synonym.findMany({ where: { shopId }, take: 2000 }),
-    prisma.redirect.findMany({ where: { shopId, active: true }, take: 2000 }),
+    shopDomain(shopId).then((shop) =>
+      prisma.synonym.findMany({ where: { shop, isActive: true }, take: 2000 }),
+    ),
+    // Search tools are keyed by shop domain (reference app shape).
+    shopDomain(shopId).then((shop) =>
+      prisma.searchRedirectQuery.findMany({
+        where: { shop, redirect: { isActive: true } },
+        select: { query: true, redirect: { select: { targetUrl: true } } },
+        take: 2000,
+      }),
+    ),
     prisma.merchandisingRule.findMany({
       where: { shopId, active: true },
       orderBy: { priority: "desc" },
@@ -161,12 +176,14 @@ async function loadShopConfig(shopId: string): Promise<ShopConfig> {
       orderBy: { position: "asc" },
       take: 12,
     }),
-    prisma.searchBanner.findMany({
-      where: { shopId, active: true },
+    shopDomain(shopId).then((shop) => prisma.searchBanner.findMany({
+      where: { shop, isActive: true },
       orderBy: [{ position: "asc" }, { createdAt: "asc" }],
       take: 1000,
-    }),
-    prisma.suggestionBlacklist.findMany({ where: { shopId, active: true }, take: 1000 }),
+    })),
+    shopDomain(shopId).then((shop) =>
+      prisma.searchSuggestionBlacklist.findMany({ where: { shop, isActive: true }, take: 1000 }),
+    ),
     prisma.sizeMapping.findMany({ where: { shopId }, take: 1000 }),
     prisma.mergedValue.findMany({ where: { shopId, active: true }, take: 1000 }),
     prisma.filterGroup.findMany({ where: { shopId, active: true }, orderBy: { createdAt: "asc" }, take: 200 }),
@@ -197,12 +214,13 @@ async function loadShopConfig(shopId: string): Promise<ShopConfig> {
     planName: shop?.planName ?? "free",
     settings,
     searchLanguage: toTsConfig(shop?.searchLanguage),
+    // Reference rows: a word and its comma-separated synonyms, all interchangeable.
     synonyms: synonyms.map((s) => ({
-      type: s.type === "oneway" ? "oneway" : "multiway",
-      input: s.input,
-      terms: s.terms,
+      type: "multiway" as const,
+      input: null,
+      terms: [s.word, ...s.synonyms.split(",")].map((t) => t.trim()).filter(Boolean),
     })),
-    redirects: new Map(redirects.map((r) => [normalizeQuery(r.query), r.url])),
+    redirects: new Map(redirects.map((r) => [normalizeQuery(r.query), r.redirect.targetUrl])),
     rules: rules.map((r) => ({
       id: r.id,
       name: r.name,
@@ -231,7 +249,8 @@ async function loadShopConfig(shopId: string): Promise<ShopConfig> {
     collectionTitles: new Map(collections.map((c) => [c.handle, c.title])),
     swatches: parseSwatches((settings as any).swatches),
     banners: bannerMap,
-    blacklist: blacklist.map((b) => ({ term: b.term, operator: b.operator })),
+    // Reference operators are "contains" and "exact".
+    blacklist: blacklist.map((b) => ({ term: b.term, operator: b.operator === "exact" ? "equals" : "contains" })),
     sizeRanks: new Map(sizes.map((s) => [s.value.toLowerCase(), s.rank])),
     merges: merges.map((m) => ({ source: m.source, target: m.target, sourceValues: m.sourceValues })),
     filterGroups: groups.map((g) => ({ collections: g.collections, sources: g.sources })),

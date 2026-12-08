@@ -215,7 +215,10 @@ test("trailFor builds Dashboard › Section › Page from the URL", () => {
   const labels = (p, q) => crumbs.trailFor(p, q).map((c) => c.label);
   assert.deepEqual(labels("/app"), []);
   assert.deepEqual(labels("/app/search"), ["Dashboard", "Search"]);
-  assert.deepEqual(labels("/app/search-tools", "?view=banners"), ["Dashboard", "Search", "Banners"]);
+  assert.deepEqual(labels("/app/search/banners"), ["Dashboard", "Search", "Banners"]);
+  assert.deepEqual(labels("/app/search/redirects"), ["Dashboard", "Search", "Page redirects"]);
+  assert.deepEqual(labels("/app/search/blacklist"), ["Dashboard", "Search", "Blacklist suggestions"]);
+  assert.deepEqual(labels("/app/search-tools"), ["Dashboard", "Search", "Empty search products"]);
   assert.deepEqual(labels("/app/merchandising", "?view=pinning&scope=collection"), ["Dashboard", "Collections", "Product pinning"]);
   assert.deepEqual(labels("/app/merchandising", "?view=rules&scope=search"), ["Dashboard", "Search", "Merchandising rules"]);
   assert.deepEqual(labels("/app/settings/general", "?tab=cards"), ["Dashboard", "Settings", "Product cards"]);

@@ -248,7 +248,7 @@ export default function AnalyticsPage() {
                         </s-button>
                         <s-button
                           variant="secondary"
-                          href={`/app/synonyms?prefill=${encodeURIComponent(z.term)}`}
+                          href={`/app/search/synonyms?prefill=${encodeURIComponent(z.term)}`}
                         >
                           Synonym
                         </s-button>
@@ -271,7 +271,7 @@ export default function AnalyticsPage() {
             )}
             {d.zero.length > 0 && (
               <s-text color="subdued">
-                <s-link href="/app/synonyms">Synonyms</s-link> suggests fixes for these
+                <s-link href="/app/search/synonyms">Synonyms</s-link> suggests fixes for these
                 automatically.
               </s-text>
             )}

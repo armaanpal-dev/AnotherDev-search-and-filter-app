@@ -9,6 +9,12 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   console.log(`Received ${topic} webhook for ${shop} — purging all shop data`);
 
   await prisma.shop.deleteMany({ where: { domain: shop } });
+  // Domain-keyed tables (reference app shape) have no Shop relation to cascade from.
+  await prisma.searchRedirect.deleteMany({ where: { shop } }); // queries cascade
+  await prisma.searchRedirectQuery.deleteMany({ where: { shop } });
+  await prisma.searchSuggestionBlacklist.deleteMany({ where: { shop } });
+  await prisma.searchBanner.deleteMany({ where: { shop } });
+  await prisma.synonym.deleteMany({ where: { shop } });
   await prisma.session.deleteMany({ where: { shop } });
 
   return new Response();

@@ -8,7 +8,6 @@ import { getShopByDomain, ensureShop } from "../lib/shop.server";
 import { invalidateShopConfig } from "../lib/search/config.server";
 import { getPlanStatus } from "../lib/billing.server";
 import { Row, Empty, useSaveToast } from "../components/ui";
-import { parseQueryList } from "../lib/search/features";
 import { exportRulesCsv, parseRulesCsv } from "../lib/merch/csv";
 
 const ids = (v: FormDataEntryValue | null) =>
@@ -33,12 +32,11 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { limits } = await getPlanStatus(billing, shop.planOverride);
   const isPro = limits.merchandising;
 
-  const [rules, redirects, syncState] = await Promise.all([
+  const [rules, syncState] = await Promise.all([
     prisma.merchandisingRule.findMany({
       where: { shopId: shop.id },
       orderBy: { priority: "desc" },
     }),
-    prisma.redirect.findMany({ where: { shopId: shop.id }, orderBy: { createdAt: "desc" } }),
     // Option names come from the cache the last sync wrote, not from a
     // `SELECT DISTINCT jsonb_object_keys(...)` full scan of Product on every
     // page load.
@@ -92,7 +90,6 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       endsAt: r.endsAt?.toISOString() ?? null,
       createdAt: r.createdAt.toISOString(),
     })),
-    redirects,
     isPro,
     optionNames: syncState?.optionNames ?? [],
   };
@@ -168,25 +165,6 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       where: { id: String(form.get("id")), shopId: shop.id },
       data: { active: form.get("active") === "true" },
     });
-  } else if (intent === "createRedirect") {
-    // Several terms can share one target ("sale, offers, discount").
-    const queries = parseQueryList(form.get("query"));
-    const url = String(form.get("url") || "").trim();
-    // Only same-origin paths. An absolute URL here would turn the merchant's own
-    // search box into an open redirect for anyone who can guess the term.
-    if (queries.length && url.startsWith("/") && !url.startsWith("//")) {
-      await prisma.$transaction(
-        queries.map((query) =>
-          prisma.redirect.upsert({
-            where: { shopId_query: { shopId: shop.id, query } },
-            create: { shopId: shop.id, query, url },
-            update: { url, active: true },
-          }),
-        ),
-      );
-    } else if (queries.length && url) {
-      return { error: "Redirect targets must be a path on your store, e.g. /collections/sale" };
-    }
   } else if (intent === "importRules") {
     const parsed = parseRulesCsv(String(form.get("csv") || "").slice(0, 2_000_000));
     const errors = parsed.errors;
@@ -206,8 +184,6 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       return { error: `Imported ${rows.length} rule(s). ${errors.length} row(s) skipped: ${errors.slice(0, 5).join(" ")}` };
     }
     return { ok: true, imported: rows.length };
-  } else if (intent === "deleteRedirect") {
-    await prisma.redirect.deleteMany({ where: { id: String(form.get("id")), shopId: shop.id } });
   }
 
   invalidateShopConfig(shop.id);
@@ -241,7 +217,7 @@ function parseConditionsForm(form: FormData) {
 type LoadedRule = ReturnType<typeof useLoaderData<typeof loader>>["rules"][number];
 
 export default function MerchandisingPage() {
-  const { rules, redirects, isPro, optionNames, productInfo } = useLoaderData<typeof loader>();
+  const { rules, isPro, optionNames, productInfo } = useLoaderData<typeof loader>();
   const fetcher = useFetcher<typeof action>();
   useSaveToast(fetcher, "Merchandising saved");
   const [sp] = useSearchParams();
@@ -249,18 +225,16 @@ export default function MerchandisingPage() {
   const data = fetcher.data;
 
   // One page, several focused views, so each hub card opens just its tool:
-  //   ?view=pinning|rules|redirects   ?scope=search|collection
+  //   ?view=pinning|rules   ?scope=search|collection   (redirects: /app/search/redirects)
   // No params shows everything, as before.
-  const view = sp.get("view") as "pinning" | "rules" | "redirects" | null;
+  const view = sp.get("view") as "pinning" | "rules" | null;
   const scope = sp.get("scope") as "search" | "collection" | null;
   const where = scope === "collection" ? "collection" : "search";
   const heading =
     view === "pinning" ? "Product pinning"
     : view === "rules" ? "Merchandising rules"
-    : view === "redirects" ? "Page redirects"
     : "Merchandising";
-  const showRules = view !== "redirects";
-  const showRedirects = !view || view === "redirects";
+  const showRules = true;
   const showImport = !view || view === "rules";
   const visibleRules = rules.filter((r) => {
     if (scope === "search" && !r.triggerQuery) return false;
@@ -437,44 +411,7 @@ export default function MerchandisingPage() {
       </s-section>
       )}
 
-      {showRedirects && (
-      <s-section heading="Search redirects">
-        <s-paragraph>
-          <s-text color="subdued">
-            Send a search straight to a page instead of showing results — “shipping” to your
-            policy page, “sale” to the sale collection.
-          </s-text>
-        </s-paragraph>
-        <fetcher.Form method="post">
-          <input type="hidden" name="intent" value="createRedirect" />
-          <s-grid gridTemplateColumns="1fr 1fr auto" gap="base" alignItems="end">
-            <s-text-field name="query" label="When someone searches" details="Separate several terms with commas" defaultValue={sp.get("redirect") ?? ""} />
-            <s-text-field name="url" label="Send them to (a path on your store)" placeholder="/collections/sale" />
-            <s-button variant="primary" type="submit">Add redirect</s-button>
-          </s-grid>
-        </fetcher.Form>
-        {redirects.length ? (
-          <s-stack direction="block" gap="small">
-            {redirects.map((r) => (
-              <Row
-                key={r.id}
-                actions={
-                  <fetcher.Form method="post">
-                    <input type="hidden" name="intent" value="deleteRedirect" />
-                    <input type="hidden" name="id" value={r.id} />
-                    <s-button type="submit" variant="secondary" tone="critical">Delete</s-button>
-                  </fetcher.Form>
-                }
-              >
-                <s-text type="strong">{r.query}</s-text>
-                <s-text color="subdued">goes to {r.url}</s-text>
-              </Row>
-            ))}
-          </s-stack>
-        ) : null}
 
-      </s-section>
-      )}
 
       <s-section slot="aside" heading="Check your work">
         <s-paragraph>

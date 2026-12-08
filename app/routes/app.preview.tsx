@@ -170,7 +170,7 @@ export default function PreviewPage() {
             </s-paragraph>
             <s-grid gridTemplateColumns={TILES} gap="large-100">
               <Stat label="Word matching" value={d.language} hint="Set in Settings" />
-              <Stat label="Synonym groups" value={String(d.synonymCount)} href="/app/synonyms" />
+              <Stat label="Synonym groups" value={String(d.synonymCount)} href="/app/search/synonyms" />
               <Stat label="Merchandising rules" value={String(d.ruleCount)} href="/app/merchandising" />
             </s-grid>
           </s-stack>
@@ -283,7 +283,7 @@ export default function PreviewPage() {
                   <s-stack direction="inline" gap="base">
                     <s-button
                       variant="primary"
-                      href={`/app/synonyms?prefill=${encodeURIComponent(d.term)}`}
+                      href={`/app/search/synonyms?prefill=${encodeURIComponent(d.term)}`}
                     >
                       Add a synonym
                     </s-button>

@@ -565,14 +565,14 @@ export async function suggestSynonyms(
              LIMIT 1) AS suggestion
     FROM failing f`;
 
+  const shopRow = await prisma.shop.findUnique({ where: { id: shopId }, select: { domain: true } });
   const existing = await prisma.synonym.findMany({
-    where: { shopId },
-    select: { input: true, terms: true },
+    where: { shop: shopRow?.domain ?? "" },
+    select: { word: true, synonyms: true },
   });
   const covered = new Set<string>();
   for (const s of existing) {
-    if (s.input) covered.add(normalizeQuery(s.input));
-    for (const t of s.terms) covered.add(normalizeQuery(t));
+    for (const t of [s.word, ...s.synonyms.split(",")]) if (t.trim()) covered.add(normalizeQuery(t));
   }
 
   return rows
