@@ -160,7 +160,6 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     scrollOnFilter: checkbox("scrollOnFilter"),
     facetColumns: numeric("facetColumns"),
     variantAvailabilityFilter: checkbox("variantAvailabilityFilter"),
-    wishlistGrowth: checkbox("wishlistGrowth"),
     // Text areas: an empty box is a deliberate "clear", so read them raw.
     customCss: present("customCss") ? String(f.get("customCss") ?? "") : undefined,
     customJs: present("customJs") ? String(f.get("customJs") ?? "") : undefined,
@@ -249,7 +248,7 @@ const TABS: { key: TabKey; label: string; blurb: string }[] = [
   { key: "search", label: "Search", blurb: "Behaviour, relevance, panel layout, colours and fonts" },
   { key: "filters", label: "Filters", blurb: "Collection pages, filter appearance, behaviour and colour swatches" },
   { key: "cards", label: "Product cards", blurb: "Grid size, card appearance, quick view and market pricing" },
-  { key: "advanced", label: "Advanced", blurb: "Indexing, search language, revenue tracking, integrations and custom code" },
+  { key: "advanced", label: "Advanced", blurb: "Indexing, search language, revenue tracking and custom code" },
 ];
 
 const PREVIEW_HEADING: Record<TabKey, string> = {
@@ -991,20 +990,6 @@ export default function SettingsPage() {
         </Panel>
 
         <Panel show={tab === "advanced"}>
-        <s-section heading="Integrations">
-          <s-stack direction="block" gap="base">
-            <Check
-              name="wishlistGrowth"
-              checked={s.wishlistGrowth}
-              label="Wishlist Growth: show its heart button on result cards"
-            />
-            <s-text color="subdued">
-              Needs the <s-link href="https://apps.shopify.com/wishlist-growth-new" target="_blank">Wishlist Growth</s-link> app
-              installed and its embed enabled. The button appears only where that app is running.
-            </s-text>
-          </s-stack>
-        </s-section>
-
         <s-section heading="Custom code">
           <s-stack direction="block" gap="base">
             <input type="hidden" name="_present.customCss" value="1" />

@@ -10,6 +10,7 @@ import { invalidateShopConfig } from "../lib/search/config.server";
 import prisma from "../db.server";
 import { Breadcrumbs, BrandStyles } from "../components/chrome";
 import AdminLoadingBoundary from "../components/reference/AdminLoadingBoundary";
+import ReferenceTheme from "../components/reference/ReferenceTheme";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { session, billing } = await authenticate.admin(request);
@@ -48,8 +49,10 @@ export default function App() {
       </s-app-nav>
       <BrandStyles />
       <AdminLoadingBoundary>
-        <Breadcrumbs />
-        <Outlet />
+        <ReferenceTheme>
+          <Breadcrumbs />
+          <Outlet />
+        </ReferenceTheme>
       </AdminLoadingBoundary>
     </AppProvider>
   );
