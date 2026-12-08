@@ -53,6 +53,12 @@ module.exports = {
       },
     },
 
+    // UI copied from the reference app: plain JSX without prop-types.
+    {
+      files: ["app/components/reference/**/*.jsx", "app/routes/**/*.jsx"],
+      rules: { "react/prop-types": "off" },
+    },
+
     // Typescript
     {
       files: ["**/*.{ts,tsx}"],

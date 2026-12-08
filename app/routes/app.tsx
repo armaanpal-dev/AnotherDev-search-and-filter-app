@@ -8,7 +8,8 @@ import { ensureShop } from "../lib/shop.server";
 import { getPlanStatus } from "../lib/billing.server";
 import { invalidateShopConfig } from "../lib/search/config.server";
 import prisma from "../db.server";
-import { Breadcrumbs, BrandStyles, PageLoader } from "../components/chrome";
+import { BrandStyles } from "../components/chrome";
+import AdminLoadingBoundary from "../components/reference/AdminLoadingBoundary";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { session, billing } = await authenticate.admin(request);
@@ -46,9 +47,9 @@ export default function App() {
         <s-link href="/app/settings">Settings</s-link>
       </s-app-nav>
       <BrandStyles />
-      <PageLoader />
-      <Breadcrumbs />
-      <Outlet />
+      <AdminLoadingBoundary>
+        <Outlet />
+      </AdminLoadingBoundary>
     </AppProvider>
   );
 }
