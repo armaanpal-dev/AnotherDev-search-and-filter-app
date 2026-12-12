@@ -1,8 +1,14 @@
 {% comment %}
-  Cloud Search AI — APP EMBED (target: body).
+  Cloud Search AI — APP EMBED (target: head).
   Enabling this activates instant search on the storefront. ALL appearance and
   behaviour settings live in the app (Cloud Search AI → Settings) and are loaded
   live from the app, so there's nothing to configure here.
+
+  Rendered in <head> rather than at the end of <body>: from the end of the page
+  it ran only after the theme had drawn its own collection grid, so shoppers saw
+  the theme's page for a second or two before the app replaced it. From the
+  head it can hide that grid before the first paint and start the app's first
+  requests while the rest of the page is still loading.
 {% endcomment %}
 
 <script>
@@ -19,7 +25,116 @@
     moneyFormat: {{ shop.money_format | json }},
     shopCurrency: {{ shop.currency | json }}
   };
+  {% comment %}
+    The widget's settings are needed on every page. Asked for here, the request
+    runs while the page downloads instead of after the script has loaded; the
+    script picks up the answer from ADSF_EARLY.
+  {% endcomment %}
+  (function () {
+    try {
+      window.ADSF_EARLY = {
+        config: fetch(window.ADSF_CONFIG.proxy + "/config", { headers: { Accept: "application/json" } })
+          .then(function (r) { return r.json(); })
+          .catch(function () { return null; })
+      };
+    } catch (e) {}
+  })();
 </script>
+
+{%- if request.page_type == 'collection' -%}
+  {%- liquid
+    assign adsf_scope = collection.handle
+    if adsf_scope == 'all'
+      assign adsf_scope = ''
+    endif
+  -%}
+  {% comment %}
+    Collection pages: the app replaces the theme's product grid and filters.
+    While html.adsf-pending is set they are hidden, so the theme's version never
+    flashes up first. The script removes the class as soon as its own grid is in
+    place — or at once, when it keeps the theme's grid after all. The timer is
+    the safety net: if the script never runs, the theme's grid comes back.
+  {% endcomment %}
+  <style>
+    html.adsf-pending #ProductGridContainer,
+    html.adsf-pending #product-grid,
+    html.adsf-pending [id^='product-grid'],
+    html.adsf-pending #main-collection-product-grid,
+    html.adsf-pending .collection__products,
+    html.adsf-pending .collection-grid,
+    html.adsf-pending ul.product-grid,
+    html.adsf-pending facet-filters-form,
+    html.adsf-pending #FacetFiltersForm,
+    html.adsf-pending #FacetFiltersFormMobile,
+    html.adsf-pending .facets-container,
+    html.adsf-pending .mobile-facets,
+    html.adsf-pending .collection-filters,
+    html.adsf-pending .collection__filters { visibility: hidden !important; }
+  </style>
+  <script>
+    (function () {
+      try {
+        if (!/\/collections\/[^/]+\/?$/i.test(location.pathname)) return;
+        var store = window.localStorage;
+        // "skip": the last collection page kept the theme's grid (the feature
+        // is off, or this theme is not one the app can take over). Hiding the
+        // grid would only delay it, so leave the page alone.
+        if (store && store.getItem("adsf_coll") === "skip") return;
+
+        var root = document.documentElement;
+        root.className += " adsf-pending";
+        setTimeout(function () { root.classList.remove("adsf-pending"); }, 3500);
+
+        // The first page of results, asked for now. Built exactly the way the
+        // results grid builds its own first request, minus perPage: the server
+        // then uses the store's page size, which is what the grid asks for.
+        // Searches (?q=) are left to the grid, so a search is never counted
+        // twice.
+        var sp = new URLSearchParams(location.search);
+        if (sp.get("q")) return;
+        var token = (store && store.getItem("adsf_st")) ||
+          ((document.cookie.match(/(?:^|; )adsf_st=([^;]*)/) || [])[1] || "");
+        if (!token) return;
+        try { token = decodeURIComponent(token); } catch (e) {}
+
+        var out = new URLSearchParams();
+        var page = Math.max(1, parseInt(sp.get("page") || "1", 10) || 1);
+        if (page > 1) out.set("page", String(page));
+        var sort = sp.get("sort");
+        if (sort && sort !== "relevance") out.set("sort", sort);
+        if (sp.get("price.min")) out.set("price.min", sp.get("price.min"));
+        if (sp.get("price.max")) out.set("price.max", sp.get("price.max"));
+        var groups = {}, order = [];
+        sp.forEach(function (v, k) {
+          if (k.indexOf("f.") !== 0) return;
+          if (!groups[k]) { groups[k] = []; order.push(k); }
+          groups[k].push(v);
+        });
+        order.forEach(function (k) {
+          groups[k].forEach(function (v) { out.append(k, v); });
+        });
+        // With filters applied, zero results can be the filters, not a gap in
+        // the index; the script then double-checks before keeping the theme.
+        var filtered = order.length > 0 || !!sp.get("price.min") || !!sp.get("price.max");
+        var scope = {{ adsf_scope | json }};
+        if (scope) out.set("collection", scope);
+        out.set("st", token);
+        if (window.Shopify && window.Shopify.country) out.set("country", window.Shopify.country);
+
+        var key = out.toString();
+        window.ADSF_EARLY = window.ADSF_EARLY || {};
+        window.ADSF_EARLY.collection = {
+          scope: scope,
+          key: key,
+          filtered: filtered,
+          results: fetch(window.ADSF_CONFIG.proxy + "/search?" + key, { headers: { Accept: "application/json" } })
+            .then(function (r) { return r.json(); })
+            .catch(function () { return null; })
+        };
+      } catch (e) {}
+    })();
+  </script>
+{%- endif -%}
 
 {{ 'cloud-search-ai.css' | asset_url | stylesheet_tag }}
 <script src="{{ 'cloud-search-ai.js' | asset_url }}" defer></script>
@@ -27,7 +142,7 @@
 {% schema %}
 {
   "name": "Cloud Search AI",
-  "target": "body",
+  "target": "head",
   "settings": [
     {
       "type": "header",

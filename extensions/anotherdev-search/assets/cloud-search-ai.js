@@ -1812,22 +1812,43 @@
 
     function fetchResults() {
       grid.setAttribute("aria-busy", "true");
-      if (!grid.children.length) skeleton();
       var sp = toParams(state);
       sp.set("perPage", perPage);
       if (collection) sp.set("collection", collection);
       sp.set("st", sessionToken);
       if (window.Shopify && window.Shopify.country) sp.set("country", window.Shopify.country);
+
+      // First load of a collection page: the app embed may already have asked
+      // for exactly this page while the page was loading. Its request is this
+      // one without perPage, which the server filled in from the store's page
+      // size — so it is only reused when that setting is known and matches.
+      // One use only: later refinements always ask again.
+      var early = root.adsfEarly;
+      root.adsfEarly = null;
+      if (early && cfg.configLoaded && perPage === cfg.resultsPerPage) {
+        var key = new URLSearchParams(sp);
+        key.delete("perPage");
+        if (key.toString() === early.key) {
+          show(early.data);
+          return;
+        }
+      }
+
+      if (!grid.children.length) skeleton();
       request(cfg.proxy + "/search?" + sp.toString())
         .then(function (data) {
           if (!data) return;
-          if (data.redirect) { location.href = data.redirect; return; }
-          render(data);
+          show(data);
         })
         .catch(function () {
           grid.setAttribute("aria-busy", "false");
           grid.innerHTML = '<p class="adsf-error">Search is temporarily unavailable.</p>';
         });
+    }
+
+    function show(data) {
+      if (data.redirect) { location.href = data.redirect; return; }
+      render(data);
     }
 
     function render(data) {
@@ -3471,6 +3492,21 @@
   }
 
   /**
+   * Show the collection page again, once its fate is decided.
+   *
+   * The app embed hides the theme's grid and filters on collection pages
+   * (html.adsf-pending) so the theme's version never flashes up before ours.
+   * Every path through the takeover ends here: our grid mounted ("app"), the
+   * theme's grid kept ("skip"), or nothing to decide (no outcome). "skip" is
+   * remembered so the next page load does not hide a grid we will not replace.
+   */
+  function revealCollection(outcome) {
+    document.documentElement.classList.remove("adsf-pending");
+    if (!outcome) return;
+    try { localStorage.setItem("adsf_coll", outcome); } catch (e) { /* storage off */ }
+  }
+
+  /**
    * Filters + instant results on collection pages.
    *
    * The collection handle is read from Shopify's own page globals, so one theme
@@ -3479,7 +3515,8 @@
    */
   function takeoverCollectionPage(cfg) {
     if (!COLLECTION_PATH_RE.test(location.pathname)) return false;
-    if (document.querySelector("[data-adsf-results-app]")) return false;
+    // The merchant placed our results block: it is the grid already.
+    if (document.querySelector("[data-adsf-results-app]")) { revealCollection(); return false; }
 
     // Read the handle out of the path rather than by segment index, which was
     // off by one on any locale-prefixed URL (/en-gb/collections/summer).
@@ -3491,7 +3528,7 @@
         window.ShopifyAnalytics.meta.page.resourceType === "collection" &&
         window.ShopifyAnalytics.meta.page.handle) ||
       decodeURIComponent((fromPath && fromPath[1]) || "");
-    if (!handle) return false;
+    if (!handle) { revealCollection(); return false; }
 
     // /collections/all is Shopify’s virtual "everything" collection. No product
     // is actually a member of it, so scoping a search to the handle "all" can
@@ -3502,9 +3539,7 @@
     // we do not recognise, leave the page completely alone: silently rendering
     // nothing beats deleting the merchant's content.
     var host = findGridHost();
-    if (!host) return false;
-
-
+    if (!host) { revealCollection("skip"); return false; }
 
     // Ask before replacing anything.
     //
@@ -3517,8 +3552,25 @@
       cfg.proxy +
       "/search?perPage=1" +
       (scope ? "&collection=" + encodeURIComponent(scope) : "");
-    fetch(probe, { headers: { Accept: "application/json" } })
-      .then(function (r) { return r.json(); })
+
+    // The app embed already asked for this page's first page of results while
+    // the page was loading. The grid reuses it for its first render, and with
+    // no filters in the URL it serves as the probe too — it carries the total
+    // and the facets. Filters could explain an empty result or a missing
+    // facet, so with filters the unfiltered probe still decides.
+    var early = window.ADSF_EARLY && window.ADSF_EARLY.collection;
+    if (!early || early.scope !== scope) early = null;
+    var earlyData = null;
+    // Stays unset for anything particular to this collection (nothing indexed
+    // for it, Shopify not answering): those say nothing about the next page.
+    var outcome = null;
+    (early ? early.results : Promise.resolve(null))
+      .then(function (d) {
+        if (d && !d.redirect && typeof d.total === "number") earlyData = d;
+        if (earlyData && !early.filtered) return earlyData;
+        return fetch(probe, { headers: { Accept: "application/json" } })
+          .then(function (r) { return r.json(); });
+      })
       .then(function (d) {
         if (!d || !d.total) return;
 
@@ -3544,12 +3596,12 @@
           // it even when some facets cannot be applied: those are dropped by
           // initThemeGridFacets rather than rendered as buttons that do nothing.
           if (mode === "theme" || (!missing.length && wanted.length)) {
-            if (initThemeGridFacets(cfg, scope, host, d.facets)) return;
+            if (initThemeGridFacets(cfg, scope, host, d.facets)) { outcome = "app"; return; }
           }
           // Only "auto" is allowed to fall through to our own grid. Under
           // "theme" the merchant asked us not to touch their cards, so an
           // unrecognised theme means we leave the page exactly as it was.
-          if (mode === "theme") return;
+          if (mode === "theme") { outcome = "skip"; return; }
         }
 
         var mount = el("div", "adsf-app");
@@ -3560,6 +3612,9 @@
         if (cfg.moneyFormat) mount.setAttribute("data-money-format", cfg.moneyFormat);
         mount.style.setProperty("--adsf-cols", String(cfg.gridColumns || 4));
         mount.innerHTML = RESULTS_MARKUP;
+        // Hand the early answer to the grid so its first render needs no
+        // request of its own. It checks the request matches before using it.
+        if (earlyData) mount.adsfEarly = { key: early.key, data: earlyData };
         host.innerHTML = "";
         host.appendChild(mount);
         // The theme's own facet form now drives a grid that is gone. Hide it
@@ -3567,10 +3622,12 @@
         document.body.classList.add("adsf-collection-active");
         hideThemeFacets(host);
         initResultsApp(mount, cfg);
+        outcome = "app";
       })
       .catch(function () {
         // Proxy unreachable: the theme keeps its own grid. Nothing to undo.
-      });
+      })
+      .then(function () { revealCollection(outcome); });
     return true;
   }
 
@@ -3810,7 +3867,11 @@
       if (window.ADSF_CONFIG) {
         if (cfg.searchOn !== false && cfg.searchTakeover) takeoverSearchPage(cfg);
         if (cfg.filtersOn !== false && cfg.collectionFilters) {
-          takeoverCollectionPage(cfg);
+          if (!takeoverCollectionPage(cfg)) revealCollection();
+        } else if (COLLECTION_PATH_RE.test(location.pathname)) {
+          // Collection filters are off: the theme's grid stays, so stop
+          // hiding it on later page loads too.
+          revealCollection("skip");
         }
         if (cfg.searchOn !== false && cfg.autoAttach) {
           autoAttachSearch(cfg);
@@ -3821,10 +3882,20 @@
 
     // App Embed path: appearance + behaviour come from the app admin. Without
     // the embed there is no config endpoint to call, so start immediately.
+    // The app embed usually asked for the settings already (ADSF_EARLY), while
+    // the page was still loading; it resolves to null when that failed.
     if (window.ADSF_CONFIG) {
-      fetch(cfg.proxy + "/config", { headers: { Accept: "application/json" } })
-        .then(function (r) { return r.json(); })
-        .then(function (s) { applySettings(cfg, s || {}); })
+      var early = window.ADSF_EARLY && window.ADSF_EARLY.config;
+      (early ||
+        fetch(cfg.proxy + "/config", { headers: { Accept: "application/json" } })
+          .then(function (r) { return r.json(); }))
+        .then(function (s) {
+          if (!s) return;
+          applySettings(cfg, s);
+          // The early collection results were sized by the server from this
+          // same setting; the grid may only reuse them when it is known.
+          cfg.configLoaded = typeof s.resultsPerPage === "number";
+        })
         .catch(function () {})
         .then(function () { start(); });
     } else {
