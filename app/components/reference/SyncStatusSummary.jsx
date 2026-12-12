@@ -1,13 +1,14 @@
 import {syncDashboardState} from '../../lib/reference/syncDashboard.js';
 
-export default function SyncStatusSummary({status, queueState, progress, completedAt, lastCompletedAt, issue, databaseCount, publishedCount, unpublishedCount}) {
+export default function SyncStatusSummary({status, queueState, progress, completedAt, lastCompletedAt, issue, databaseCount, publishedCount, unpublishedCount, detail}) {
   const state = syncDashboardState({status, queueState, progress, completedAt, issue});
   const count = value => Number.isSafeInteger(value) && value >= 0 ? value.toLocaleString() : 'Unavailable';
   return <section aria-label="Product synchronization status" style={{fontSize: '13px', color: '#64748b'}}>
     <p role="status" style={{fontWeight: 600, color: state.verified ? '#15803d' : '#475569'}}>{state.label}</p>
+    {detail && <p>{detail}</p>}
     {state.processed !== null && <>
       <p>Product scan: {count(state.processed)}{state.total !== null ? ` / ${count(state.total)} products scanned` : ' products scanned; total unavailable'}.</p>
-      <p>The scan includes all Shopify product statuses. Draft, archived and unpublished products are inspected but excluded from storefront storage.</p>
+      <p>The scan reads active products published to the Online Store. Draft, archived and unpublished products are not stored.</p>
       {state.percent !== null && <div>
         <div role="progressbar" aria-label="Product scan progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={state.percent} style={{height: 8, maxWidth: 340, background: '#e2e8f0', borderRadius: 8}}>
           <div style={{width: `${state.percent}%`, height: '100%', background: state.verified ? '#16a34a' : status === 'FAILED' ? '#dc2626' : '#8C5CFF', borderRadius: 8}} />

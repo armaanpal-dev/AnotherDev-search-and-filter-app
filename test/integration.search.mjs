@@ -53,6 +53,9 @@ const ok = (name) => { console.log(`  ✔ ${name}`); pass++; };
 const DOMAIN = "adsf-integration-test.myshopify.com";
 
 async function cleanup() {
+  // Search tools are keyed by shop domain and do not cascade from Shop.
+  await prisma.synonym.deleteMany({ where: { shop: DOMAIN } });
+  await prisma.searchRedirect.deleteMany({ where: { shop: DOMAIN } });
   const s = await prisma.shop.findUnique({ where: { domain: DOMAIN } });
   if (s) await prisma.shop.delete({ where: { id: s.id } });
 }
@@ -61,7 +64,8 @@ try {
   await cleanup();
 
   // 2. Seed a shop with products, a synonym, a filter, and a merch rule.
-  const shop = await prisma.shop.create({ data: { domain: DOMAIN } });
+  // Pro: merchandising rules and redirects only apply on plans that include them.
+  const shop = await prisma.shop.create({ data: { domain: DOMAIN, planName: "pro" } });
   const products = [
     { productId: "101", handle: "red-running-shoes", title: "Red Running Shoes", vendor: "Nike", productType: "Shoes", tags: ["running", "red"], priceMin: 99, priceMax: 99, options: { Color: ["Red"], Size: ["M", "L"] } },
     { productId: "102", handle: "blue-sneakers", title: "Blue Sneakers", vendor: "Adidas", productType: "Shoes", tags: ["casual", "blue"], priceMin: 79, priceMax: 79, options: { Color: ["Blue"], Size: ["M"] } },
@@ -72,7 +76,7 @@ try {
     await prisma.product.create({ data: { ...p, shopId: shop.id, available: true, currencyCode: "USD", status: "ACTIVE" } });
   }
   // "trainer" == "sneaker" == "running shoe"
-  await prisma.synonym.create({ data: { shopId: shop.id, type: "multiway", terms: ["trainer", "sneaker", "running shoe"] } });
+  await prisma.synonym.create({ data: { shop: DOMAIN, word: "trainer", synonyms: "sneaker,running shoe" } });
   await prisma.filterConfig.createMany({ data: [
     { shopId: shop.id, source: "vendor", label: "Brand", displayAs: "checkbox", position: 0, enabled: true },
     { shopId: shop.id, source: "price", label: "Price", displayAs: "range", position: 1, enabled: true },

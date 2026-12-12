@@ -56,6 +56,19 @@ export function proxyBase(sp: URLSearchParams): string {
  * Filter params use the `f.<source>` convention, repeated for multi-select:
  *   f.vendor=Nike&f.vendor=Adidas&f.option:Color=Red&price.min=10&price.max=50
  */
+/**
+ * A collection handle to scope a search to, or undefined for the whole store.
+ *
+ * "all" is Shopify's virtual everything-collection: no product is a member of
+ * it, so scoping to it returned nothing. The results and recommendation blocks
+ * read collection.handle, which is "all" on /collections/all, and showed "No
+ * products found" there.
+ */
+export function collectionScope(raw: string | null | undefined): string | undefined {
+  const handle = String(raw ?? "").trim().slice(0, 200);
+  return handle && handle.toLowerCase() !== "all" ? handle : undefined;
+}
+
 export function parseSearchParams(
   sp: URLSearchParams,
   defaults: { perPage?: number } = {},
@@ -111,7 +124,7 @@ export function parseSearchParams(
     if (clean.min != null || clean.max != null) price = clean;
   }
 
-  const collection = sp.get("collection")?.slice(0, 200) || undefined;
+  const collection = collectionScope(sp.get("collection"));
 
   return { term, page, perPage, sort, filters, price, collection };
 }

@@ -10,6 +10,12 @@ import { embedPendingProducts } from "../search/embeddings.server";
 import { invalidateShopConfig } from "../search/config.server";
 import { toTsConfig } from "../search/languages";
 import { pruneAnalytics } from "../analytics.server";
+import {
+  CATALOG_SCOPE_QUERY,
+  expectedTotal,
+  isTruncated,
+  syncResultMessage,
+} from "./progress";
 
 // admin.graphql is the client returned by authenticate.admin(request)
 type AdminGraphql = {
@@ -27,16 +33,17 @@ const WRITE_CHUNK = 100;
 const STALE_RUN_MS = 3 * 60_000;
 
 /**
- * `published_status:published` restricts the export to products published to the
- * Online Store. An ACTIVE but unpublished product has no storefront URL, so
- * indexing it puts 404s in the search results.
+ * CATALOG_SCOPE_QUERY restricts the export to active products published to the
+ * Online Store. An unpublished product has no storefront URL, so indexing it
+ * puts 404s in the search results; a draft is never served by the engine, so
+ * storing it only spends the plan's product limit on rows nobody can find.
  *
  * Metafields arrive as their own JSONL lines (nested connection) and are grouped
  * back onto the parent by __parentId, same as variants and collections.
  */
 const BULK_QUERY = `#graphql
 {
-  products(query: "published_status:published") {
+  products(query: "${CATALOG_SCOPE_QUERY}") {
     edges {
       node {
         id
@@ -100,6 +107,30 @@ export async function startBulkSync(admin: AdminGraphql): Promise<string> {
   const id = json.data?.bulkOperationRunQuery?.bulkOperation?.id;
   if (!id) throw new Error("bulkOperationRunQuery returned no operation id");
   return id;
+}
+
+/**
+ * How many products the export will contain, or null when Shopify cannot say
+ * exactly. Gives the progress bar a real denominator — the bulk operation's own
+ * objectCount counts variants, collections and metafields too — and tells the
+ * run whether the plan's limit left anything out.
+ */
+export async function countEligibleProducts(admin: AdminGraphql): Promise<number | null> {
+  try {
+    const res = await admin.graphql(
+      `#graphql
+      query eligibleProducts($query: String!) {
+        productsCount(query: $query, limit: null) { count precision }
+      }`,
+      { variables: { query: CATALOG_SCOPE_QUERY } },
+    );
+    const json = await res.json();
+    const c = json.data?.productsCount;
+    return c?.precision === "EXACT" && Number.isSafeInteger(c.count) ? c.count : null;
+  } catch {
+    // Progress is a nicety; the sync itself must not depend on it.
+    return null;
+  }
 }
 
 async function pollBulk(
@@ -437,11 +468,18 @@ export async function isSyncRunning(shopId: string): Promise<boolean> {
 export async function runFullSync(
   shopId: string,
   admin: AdminGraphql,
-  opts: { maxWaitMs?: number; pollMs?: number; productLimit?: number } = {},
+  opts: {
+    maxWaitMs?: number;
+    pollMs?: number;
+    productLimit?: number;
+    /** Display name of the shop's plan, for the "upgrade" message. */
+    planName?: string;
+  } = {},
 ): Promise<{ count: number; truncated: boolean; skipped?: boolean }> {
   const maxWaitMs = opts.maxWaitMs ?? 30 * 60_000;
   const pollMs = opts.pollMs ?? 2_000;
   const productLimit = opts.productLimit ?? Infinity;
+  const planName = opts.planName ?? "current";
 
   // Two concurrent syncs would fight over the same rows and double the write
   // load for no benefit. A stale "running" row (crashed process) does not block.
@@ -477,8 +515,20 @@ export async function runFullSync(
   });
 
   try {
+    // Counted before the export so every progress write below has a real
+    // denominator. Without it the dashboard showed "0 products scanned; total
+    // unavailable" for the whole export, then "Scan complete" while indexing
+    // was still running, because the total was set equal to the count so far.
+    const eligible = await countEligibleProducts(admin);
+    const expected = expectedTotal(eligible, productLimit) ?? 0;
+
     const opId = await startBulkSync(admin);
-    await beat({ bulkOpId: opId, phase: "exporting", message: "Shopify is preparing your product export…" });
+    await beat({
+      bulkOpId: opId,
+      phase: "exporting",
+      progressTotal: expected,
+      message: "Shopify is preparing your product export…",
+    });
 
     const deadline = Date.now() + maxWaitMs;
     let url: string | null = null;
@@ -532,7 +582,7 @@ export async function runFullSync(
       // counts up rather than showing a percentage of nothing.
       await beat({
         phase: "indexing",
-        progressTotal: 0,
+        progressTotal: expected,
         progressCurrent: 0,
         message: "Indexing your products…",
       });
@@ -554,13 +604,19 @@ export async function runFullSync(
         if (chunk.length) count += await upsertProductsBatch(shopId, chunk);
         await beat({
           progressCurrent: count,
-          progressTotal: count,
-          message: `Indexing… ${count.toLocaleString()} products`,
+          // The catalog can grow during the run; never report more done than
+          // the total.
+          progressTotal: Math.max(expected, count),
+          message: `Indexing… ${count.toLocaleString()}${expected ? ` of ${expected.toLocaleString()}` : ""} products`,
         });
         // Stop the walk once the plan's ceiling is reached.
         return count < productLimit;
       });
     }
+    // A batch that fills the limit exactly is never trimmed, so the check above
+    // alone misses the most common case (100-product limit, 100-product
+    // batches). The catalog count decides.
+    truncated = truncated || isTruncated(count, productLimit, eligible);
 
     // Reconcile: anything not touched by this run is gone from the catalog (or
     // trimmed by the plan's product limit).
@@ -595,9 +651,15 @@ export async function runFullSync(
         // Sorted so the admin's pickers are stable between syncs.
         optionNames: [...optionNames].sort().slice(0, 100),
         metafieldKeys: [...metafieldKeys].sort().slice(0, 100),
-        message: truncated
-          ? `Indexed ${count} products (Free plan limit — upgrade to index all)`
-          : `Indexed ${count} products${removed.count ? `, removed ${removed.count} stale` : ""}${embedded ? `, embedded ${embedded}` : ""}`,
+        message: syncResultMessage({
+          count,
+          truncated,
+          eligible,
+          planName,
+          productLimit,
+          removed: removed.count,
+          embedded,
+        }),
       },
     });
     return { count, truncated };

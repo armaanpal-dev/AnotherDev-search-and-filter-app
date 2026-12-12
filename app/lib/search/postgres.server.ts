@@ -779,6 +779,15 @@ export class PostgresSearchEngine implements SearchEngine {
               ...(swatch ? { swatch } : {}),
             };
           });
+          // Products keep the handles of every collection they are in, hidden
+          // ones included. Only collections published to the Online Store are
+          // indexed, so offer only those: a hidden collection has no page, and
+          // its name is often internal. With no collections indexed (sync not
+          // run, or no access), show the handles as before rather than nothing.
+          if (fc.source === "collection" && cfg.collectionTitles.size) {
+            values = values.filter((v) => cfg.collectionTitles.has(v.value));
+            if (!values.length) return null;
+          }
           if (isSizeSource(fc.source)) {
             const order = sortSizeValues(values.map((v) => v.value), cfg.sizeRanks);
             const byValue = new Map(values.map((v) => [v.value, v]));

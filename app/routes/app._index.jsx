@@ -1,14 +1,15 @@
 // Dashboard: the reference app's screen (unchanged below the marker), backed by
 // this app's sync (SyncState + runFullSync) instead of their BullMQ job table.
 import { useEffect, useRef } from "react";
-import { useFetcher, useLoaderData, useRevalidator, useNavigate, useRouteError, isRouteErrorResponse } from "react-router";
+import { useFetcher, useLoaderData, useRouteLoaderData, useRevalidator, useNavigate, useRouteError, isRouteErrorResponse } from "react-router";
 import { useAppBridge } from "@shopify/app-bridge-react";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { authenticate } from "../shopify.server";
 import prisma from "../db.server";
 import { getShopByDomain, ensureShop } from "../lib/shop.server";
-import { getPlanStatus } from "../lib/billing.server";
+import { getPlanStatus, limitsForPlanName } from "../lib/billing.server";
 import { isSyncRunning, runFullSync } from "../lib/sync/bulk.server";
+import { planLimitNotice } from "../lib/sync/progress";
 import LoadingSpinner from "../components/reference/LoadingSpinner";
 import SyncStatusSummary from "../components/reference/SyncStatusSummary";
 import { syncErrorMessage, isCompletedSyncTransition } from "../lib/reference/syncError.js";
@@ -32,7 +33,19 @@ export const loader = async ({ request }) => {
     ? { processed: state.progressCurrent ?? 0, total: state.progressTotal || null }
     : state?.lastSyncAt ? { processed: state.productCount ?? 0, total: state.productCount || null } : null;
 
+  // The plan's product limit, read from the columns the app layout keeps in
+  // step with billing on every admin visit — no second billing call here.
+  // Infinity does not survive JSON, so "unlimited" travels as null.
+  const limits = limitsForPlanName(shop.planOverride ?? shop.planName);
+
   return {
+    plan: {
+      name: limits.name,
+      productLimit: Number.isFinite(limits.productLimit) ? limits.productLimit : null,
+    },
+    // The run's own status line: export progress while running, and the
+    // "Indexed 100 of 865 products" result (or the error) afterwards.
+    syncMessage: state?.message ?? null,
     syncQueueState: null,
     syncedProductsCount,
     isSyncingBackground: Boolean(running),
@@ -61,9 +74,10 @@ export const action = async ({ request }) => {
       if (await isSyncRunning(shop.id)) {
         return { success: true, message: "A sync is already running.", type: "sync" };
       }
-      const { limits } = await getPlanStatus(billing, shop.planOverride);
+      const { limits } = await getPlanStatus(billing, shop.planOverride, { admin, shopDomain: session.shop });
       runFullSync(shop.id, admin, {
         productLimit: limits.productLimit === Infinity ? undefined : limits.productLimit,
+        planName: limits.name,
       }).catch((e) => console.error("Full sync failed:", e));
       return { success: true, message: "Sync started in background!", type: "sync" };
     } catch (e) {
@@ -87,7 +101,7 @@ export const action = async ({ request }) => {
 
 /* ---- Reference app screen below, unchanged except page links ---- */
 export default function Index() {
-  const { syncQueueState, syncedProductsCount, isSyncingBackground, lastSyncedAt, syncIssue, syncProgress, resumableJob, latestSyncStatus, latestSyncId, latestSyncCompletedAt } = useLoaderData();
+  const { plan: storedPlan, syncMessage, syncQueueState, syncedProductsCount, isSyncingBackground, lastSyncedAt, syncIssue, syncProgress, resumableJob, latestSyncStatus, latestSyncId, latestSyncCompletedAt } = useLoaderData();
   const syncFetcher = useFetcher();
   const statsFetcher = useFetcher();
   const ordersSyncStatusFetcher = useFetcher();
@@ -95,6 +109,22 @@ export default function Index() {
   const { revalidate } = useRevalidator();
 
   const navigate = useNavigate();
+
+  // The layout checks the plan with Shopify before this page renders; this
+  // page's own loader ran alongside it and may hold the plan stored before an
+  // upgrade was saved. planReturn is set on the return from Shopify's plan page.
+  const layout = useRouteLoaderData("routes/app");
+  const plan = layout?.plan ?? storedPlan;
+  const planReturn = layout?.planReturn ?? null;
+
+  // The upgrade's sync was started by the layout, possibly after this page's
+  // loader read the sync state. Look again shortly so progress shows without
+  // a manual refresh.
+  useEffect(() => {
+    if (!planReturn?.syncStarted || isSyncingBackground) return;
+    const t = setTimeout(() => revalidate(), 1500);
+    return () => clearTimeout(t);
+  }, [planReturn?.syncStarted, isSyncingBackground, revalidate]);
 
   useEffect(() => {
     if (statsFetcher.state === "idle" && !statsFetcher.data) {
@@ -105,6 +135,16 @@ export default function Index() {
   const shopifyStats = statsFetcher.data || null;
   const shopifyPublishedCount = shopifyStats?.publishedProducts ?? null;
   const shopifyUnpublishedCount = shopifyStats?.unpublishedProducts ?? null;
+
+  // The plan's product limit is the usual reason the database holds fewer rows
+  // than the store has products. Say so, with the way out, instead of leaving
+  // the merchant to guess why a sync "stopped" at 100.
+  const limitNotice = planLimitNotice({
+    planName: plan.name,
+    productLimit: plan.productLimit ?? Infinity,
+    indexed: syncedProductsCount,
+    eligible: shopifyPublishedCount,
+  });
 
   const isSyncing =
     (["loading", "submitting"].includes(syncFetcher.state) &&
@@ -461,6 +501,79 @@ export default function Index() {
           </>
         )}
 
+        {planReturn && (
+          <div
+            role="status"
+            style={{
+              background: planReturn.live ? "#ECFDF5" : "#EFF6FF",
+              border: `1px solid ${planReturn.live ? "#A7F3D0" : "#BFDBFE"}`,
+              borderRadius: "16px",
+              padding: "18px 24px",
+              marginBottom: "20px",
+            }}
+          >
+            <div style={{ fontSize: "15px", fontWeight: 700, color: "#101336", marginBottom: "4px" }}>
+              {planReturn.live
+                ? `You're on the ${planReturn.approvedName} plan`
+                : `${planReturn.approvedName} plan approved`}
+            </div>
+            <div style={{ fontSize: "13px", color: "#64748b", lineHeight: 1.6 }}>
+              {!planReturn.live
+                ? `Shopify applies this change at the end of your current billing cycle. Until then you keep the ${plan.name} plan.`
+                : planReturn.syncStarted || isSyncingBackground
+                  ? "Thanks! Your new limits are active, and your full catalog is being indexed now."
+                  : "Thanks! Your new limits are active."}
+            </div>
+          </div>
+        )}
+
+        {limitNotice && !planReturn?.syncStarted && (
+          <div
+            role="status"
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: "16px",
+              background: "linear-gradient(135deg, #FFF1F7 0%, #F1EAFF 100%)",
+              border: "1px solid #E2D6FF",
+              borderRadius: "16px",
+              padding: "18px 24px",
+              marginBottom: "20px",
+            }}
+          >
+            <div style={{ flex: "1 1 360px" }}>
+              <div style={{ fontSize: "15px", fontWeight: 700, color: "#101336", marginBottom: "4px" }}>
+                Your {limitNotice.planName} plan indexes up to {limitNotice.productLimit.toLocaleString()} products
+              </div>
+              <div style={{ fontSize: "13px", color: "#64748b", lineHeight: 1.6 }}>
+                {limitNotice.eligible !== null
+                  ? `${limitNotice.indexed.toLocaleString()} of your ${limitNotice.eligible.toLocaleString()} active, published products are searchable. `
+                  : `${limitNotice.indexed.toLocaleString()} products are searchable. `}
+                Upgrade to index the rest: indexing starts automatically once you approve the new plan.
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate("/app/plans")}
+              style={{
+                background: "linear-gradient(90deg, #FF4B8F 0%, #8C5CFF 100%)",
+                color: "#ffffff",
+                border: "none",
+                padding: "10px 20px",
+                borderRadius: "10px",
+                fontSize: "14px",
+                fontWeight: 600,
+                cursor: "pointer",
+                boxShadow: "0 2px 8px rgba(107,63,224,0.2)",
+              }}
+            >
+              View plans
+            </button>
+          </div>
+        )}
+
         {/* Sync Controls Banner */}
 
         <div
@@ -495,7 +608,7 @@ export default function Index() {
               status={latestSyncStatus} queueState={syncQueueState} progress={syncProgress}
               completedAt={latestSyncCompletedAt} lastCompletedAt={lastSyncedAt} issue={syncIssue}
               databaseCount={currentCount} publishedCount={shopifyPublishedCount}
-              unpublishedCount={shopifyUnpublishedCount}
+              unpublishedCount={shopifyUnpublishedCount} detail={syncMessage}
             />
           </div>
 

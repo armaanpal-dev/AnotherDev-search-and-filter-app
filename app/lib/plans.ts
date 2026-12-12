@@ -16,9 +16,15 @@
  * capability between tiers by editing one line.
  */
 export const PLAN_LIMITS = {
+  // price / yearlyPrice / trialDays mirror the public plans in the Partner
+  // Dashboard (Shopify App Pricing). Shopify charges from ITS copy; these are
+  // only shown on the in-app Plans page, so keep them in step when the
+  // dashboard changes.
   free: {
     name: "Free",
     price: 0,
+    yearlyPrice: 0,
+    trialDays: 0,
     productLimit: 100,
     analyticsDays: 7,
     merchandising: false,
@@ -31,6 +37,8 @@ export const PLAN_LIMITS = {
   growth: {
     name: "Growth",
     price: 21,
+    yearlyPrice: 242,
+    trialDays: 7,
     productLimit: 5_000,
     analyticsDays: 30,
     merchandising: true,
@@ -43,6 +51,8 @@ export const PLAN_LIMITS = {
   pro: {
     name: "Pro",
     price: 49,
+    yearlyPrice: 560,
+    trialDays: 7,
     productLimit: Infinity,
     analyticsDays: 90,
     merchandising: true,
@@ -55,6 +65,8 @@ export const PLAN_LIMITS = {
   custom: {
     name: "Custom",
     price: 70,
+    yearlyPrice: 777,
+    trialDays: 0,
     productLimit: Infinity,
     // The only capability Custom adds over Pro that the code can enforce.
     // Everything else it sells (priority support, guided setup) happens
@@ -85,6 +97,59 @@ export function isPlanKey(v: unknown): v is PlanKey {
  *  (the App Proxy, the search engine) that only have `Shop.planName`. */
 export function limitsForPlanName(planName: string | null | undefined): PlanLimits {
   return isPlanKey(planName) ? PLAN_LIMITS[planName] : PLAN_LIMITS.free;
+}
+
+/**
+ * The tier a set of ACTIVE subscription names entitles.
+ *
+ * A shop can hold more than one subscription mid-upgrade, so the highest tier
+ * wins rather than whichever Shopify lists first. No subscriptions is Free; a
+ * subscription whose name matches no tier still means the shop is paying for
+ * something, so it gets the entry paid tier, never Free.
+ */
+export function planFromSubscriptionNames(names: string[]): PlanKey {
+  let plan: PlanKey = "free";
+  let unrecognised = false;
+  for (const name of names) {
+    const key = planKeyFromSubscriptionName(String(name ?? ""));
+    if (!key) {
+      unrecognised = true;
+      continue;
+    }
+    if (PLAN_ORDER.indexOf(key) > PLAN_ORDER.indexOf(plan)) plan = key;
+  }
+  return plan === "free" && unrecognised ? "growth" : plan;
+}
+
+/**
+ * The plan one app_subscriptions/update payload implies, for when the shop's
+ * current subscriptions cannot be read.
+ *
+ * A plan change sends two events — the new charge ACTIVE, the old one CANCELLED
+ * — in either order. A non-ACTIVE event therefore only drops the shop to Free
+ * when it is about the plan the shop is on now; a CANCELLED charge for some
+ * OTHER plan is the old half of an upgrade or downgrade and must not undo it.
+ */
+export function planFromSubscriptionEvent(payload: unknown, currentPlanName: string): string {
+  const sub = (payload as { app_subscription?: { status?: unknown; name?: unknown } } | null)
+    ?.app_subscription;
+  const status = String(sub?.status ?? "").toUpperCase();
+  const named = planKeyFromSubscriptionName(String(sub?.name ?? ""));
+  if (status === "ACTIVE") return named ?? "growth";
+  if (named && named !== currentPlanName) return currentPlanName;
+  return "free";
+}
+
+/**
+ * Does moving from one stored plan to another let the index hold more products?
+ * True means products the old plan left out can now be indexed, so a fresh
+ * sync is worth starting.
+ */
+export function productLimitRaised(
+  fromPlan: string | null | undefined,
+  toPlan: string | null | undefined,
+): boolean {
+  return limitsForPlanName(toPlan).productLimit > limitsForPlanName(fromPlan).productLimit;
 }
 
 /** Lowercase, letters and digits only, so "Pro Plan" and "pro" compare equal. */

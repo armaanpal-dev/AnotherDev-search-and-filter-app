@@ -7,17 +7,43 @@ import prisma from '../db.server';
 import { invalidateShopByDomain } from '../lib/reference/invalidate.server.js';
 import { saveSearchRedirect } from '../lib/reference/searchRedirect.server.js';
 import { RedirectValidationError } from '../lib/reference/searchRedirect.js';
+import { getPlanStatus } from '../lib/billing.server';
+import { getShopByDomain } from '../lib/shop.server';
+
+// Redirects are a paid feature (PLAN_LIMITS.redirects). The engine ignores them
+// on plans without it; this page only lets such a shop tidy up what it has.
+async function canRedirect({ billing, admin, session }) {
+  const shop = await getShopByDomain(session.shop);
+  const { limits } = await getPlanStatus(billing, shop?.planOverride, { admin, shopDomain: session.shop });
+  return limits.redirects;
+}
 
 export const loader = async ({ request }) => {
-  const { session } = await authenticate.admin(request);
-  return { redirects: await prisma.searchRedirect.findMany({ where: { shop: session.shop }, include: { queries: true }, orderBy: { createdAt: 'desc' } }) };
+  const ctx = await authenticate.admin(request);
+  const [redirects, allowed] = await Promise.all([
+    prisma.searchRedirect.findMany({ where: { shop: ctx.session.shop }, include: { queries: true }, orderBy: { createdAt: 'desc' } }),
+    canRedirect(ctx),
+  ]);
+  // Analytics and Test search link here with ?query=<term> to start a redirect.
+  const prefill = (new URL(request.url).searchParams.get('query') || '').slice(0, 200);
+  return { redirects, allowed, prefill };
 };
 export const action = async ({ request }) => {
-  const { session } = await authenticate.admin(request);
+  const ctx = await authenticate.admin(request);
+  const { session } = ctx;
+  const form = await request.formData();
+  const intent = String(form.get('intent') || '');
+  const id = String(form.get('id') || '');
+  // Deleting or disabling is always allowed, so a shop that downgraded can
+  // still tidy up; creating, editing or enabling needs a plan with redirects.
+  const turningOff = intent === 'delete' || (intent === 'toggle' && String(form.get('isActive')) === 'false');
+  if (!turningOff && !(await canRedirect(ctx))) {
+    return { error: 'Search redirects are included in the Growth plan and above. Upgrade on the Plans page to use them.' };
+  }
   try {
-    await saveSearchRedirect(session.shop, await request.formData());
+    await saveSearchRedirect(session.shop, form);
     await invalidateShopByDomain(session.shop);
-    return { success: true };
+    return { success: true, intent, id };
   } catch (error) {
     if (error.code === 'P2002') return { error: 'A search query already belongs to another redirect. Edit that redirect or use a different query.' };
     if (error.code === 'P2025') return { error: 'Redirect not found.' };
@@ -102,11 +128,11 @@ function RedirectIcon({ size = 18 }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 6v6a4 4 0 0 0 4 4h12M15 11l5 5-5 5" /></svg>;
 }
 export default function SearchRedirects() {
-  const { redirects } = useLoaderData();
+  const { redirects, allowed, prefill } = useLoaderData();
   const fetcher = useFetcher();
   const navigate = useNavigate();
   const [editing, setEditing] = useState(null);
-  const [queries, setQueries] = useState('');
+  const [queries, setQueries] = useState(prefill || '');
   const [targetUrl, setTargetUrl] = useState('');
   const [active, setActive] = useState(true);
   const [search, setSearch] = useState('');
@@ -121,10 +147,14 @@ export default function SearchRedirects() {
   });
   const reset = () => { setEditing(null); setQueries(''); setTargetUrl(''); setActive(true); };
   useEffect(() => {
-    if (fetcher.state === 'idle' && fetcher.data?.success) {
+    // Clear the editor only for its own save, or when the redirect being
+    // edited is deleted. Toggling another row used to wipe unsaved edits.
+    const d = fetcher.data;
+    if (fetcher.state !== 'idle' || !d?.success) return;
+    if (d.intent === 'create' || d.intent === 'update' || (d.intent === 'delete' && d.id === editing)) {
       setEditing(null); setQueries(''); setTargetUrl(''); setActive(true);
     }
-  }, [fetcher.state, fetcher.data]);
+  }, [fetcher.state, fetcher.data, editing]);
   return (
     <s-page heading="Page Redirects">
       <ui-title-bar title="Page Redirects"><button variant="breadcrumb" onClick={() => navigate('/app/search')}>Search</button></ui-title-bar>
@@ -134,6 +164,7 @@ export default function SearchRedirects() {
           <div><p className="rd-eyebrow">Search experience</p><h2>A direct route to the right page</h2><p className="rd-description">Turn specific searches into helpful shortcuts. Send customers straight to a collection, policy, or landing page.</p></div>
           <div className="rd-summary" aria-label="Redirect summary"><div className="rd-stat"><strong>{redirects.length}</strong>Total redirects</div><div className="rd-stat"><strong>{enabledCount}</strong>Enabled</div></div>
         </div>
+        {!allowed && <div role="status" className="rd-feedback rd-error">Search redirects are included in the Growth plan and above. Existing redirects are paused until you upgrade; you can still disable or delete them. <a href="/app/plans" onClick={e => { e.preventDefault(); navigate('/app/plans'); }}>View plans</a></div>}
         {fetcher.data?.error && <div role="alert" className="rd-feedback rd-error">{fetcher.data.error}</div>}
         {fetcher.state === 'idle' && fetcher.data?.success && <div role="status" className="rd-feedback rd-success">Redirect changes saved.</div>}
         <div className="rd-layout">
@@ -149,7 +180,7 @@ export default function SearchRedirects() {
             <input type="hidden" name="isActive" value={String(active)} />
             <div className="rd-actions">
               {editing && <button disabled={busy} type="button" onClick={reset} className="rd-button">Cancel</button>}
-              <button disabled={busy} type="submit" className="rd-button rd-primary">{busy ? 'Saving...' : editing ? 'Update redirect' : 'Create redirect'}</button>
+              <button disabled={busy || !allowed} type="submit" className="rd-button rd-primary">{busy ? 'Saving...' : editing ? 'Update redirect' : 'Create redirect'}</button>
             </div>
           </fetcher.Form>
         </section>

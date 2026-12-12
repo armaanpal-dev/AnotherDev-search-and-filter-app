@@ -10,6 +10,7 @@ import {
   proxyBase,
   escapeLiquidHtml as esc,
 } from "../lib/proxy.server";
+import type { Banner } from "../lib/search/features";
 import { defuseLiquidDeep } from "../lib/search/normalize";
 import type {
   SortKey,
@@ -53,6 +54,13 @@ export async function loader({ request }: LoaderFunctionArgs) {
     // of results that shoppers never see.
     includeUnavailable: settings.showOutOfStock,
     typoTolerance: settings.typoTolerance,
+    semantic: settings.semanticSearch,
+    variantAvailability: settings.variantAvailabilityFilter,
+    // No A/B bucket: this page's links carry no per-shopper value (one URL
+    // per search, for crawlers), so a shopper could not stay in one group from
+    // page to page. It serves the rules meant for everyone, and its searches
+    // are recorded without a group, so the A/B report only counts the live
+    // search, where the group is stable.
   });
 
   // This page is where the search box sends a shopper who presses Enter, so
@@ -77,7 +85,19 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const heading = term ? `Search results for “${esc(term)}”` : "All products";
   const totalPages = Math.max(1, Math.ceil(result.total / perPage));
 
-  const cards = result.hits.map((h) => productCard(h, settings.showVendor)).join("\n");
+  const cardList = result.hits.map((h) => productCard(h, settings.showVendor));
+  // Merchant banners, as the storefront script shows them: "top" above the
+  // grid, "grid" as a tile at its 1-based position. First page only.
+  const banners = page === 1 ? result.banners ?? [] : [];
+  const topBanners = banners
+    .filter((b) => b.placement === "top")
+    .map((b) => bannerHtml(b, false))
+    .join("");
+  banners
+    .filter((b) => b.placement === "grid")
+    .sort((a, b) => a.position - b.position)
+    .forEach((b) => cardList.splice(Math.min(cardList.length, b.position - 1), 0, bannerHtml(b, true)));
+  const cards = cardList.join("\n");
   const jsonLd = buildItemListJsonLd(term, result.hits, session.shop, page, perPage);
   // Only advertise the machine feed on a plan that actually serves it, or every
   // agent that follows the advice gets a 402.
@@ -182,6 +202,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
         )}">${esc(result.suggestion)}</a>?</p>`
       : ""
   }
+  ${topBanners ? `<div class="adsf-banners">${topBanners}</div>` : ""}
   ${presetChips}
   ${facetNav}
   ${
@@ -205,6 +226,14 @@ export async function loader({ request }: LoaderFunctionArgs) {
   .adsf-results__presets{display:flex;flex-wrap:wrap;gap:.4rem;margin:1rem 0}
   .adsf-results__presets a{font-size:.85rem;padding:.3rem .75rem;border:1px solid currentColor;border-radius:999px;text-decoration:none;color:inherit;opacity:.85}
   .adsf-results__empty{padding:2rem 0;line-height:1.7}
+  .adsf-banners{display:grid;gap:1rem;margin:1rem 0}
+  .adsf-banner{display:block;border-radius:8px;overflow:hidden;text-decoration:none}
+  .adsf-banner img{display:block;width:100%;height:auto}
+  .adsf-banner--grid img{aspect-ratio:1/1;object-fit:cover}
+  .adsf-banner__text{display:grid;gap:.35rem;padding:1rem}
+  .adsf-banner__heading{font-size:1.05rem}
+  .adsf-banner__content{margin:0;line-height:1.5;white-space:pre-line}
+  .adsf-banner__button{justify-self:start;font-weight:600;text-decoration:underline}
   .adsf-results__clear{font-weight:600}
   .adsf-results__agents{margin:2.5rem 0 0;font-size:.75rem;opacity:.5;text-align:center}
   .adsf-results__agents a{color:inherit}
@@ -259,6 +288,39 @@ function shopperParams(q: {
 function qs(sp: URLSearchParams): string {
   const out = sp.toString();
   return out ? `?${out}` : "";
+}
+
+const HEX_COLOR = /^#[0-9a-f]{3}(?:[0-9a-f]{3})?$/i;
+
+/** A banner link: a path on this store or an https URL, as the admin enforces. */
+function bannerLink(raw: string): string {
+  const v = (raw ?? "").trim();
+  if (v.startsWith("/") && !v.startsWith("//") && !v.includes("\\")) return v;
+  return /^https:\/\//i.test(v) ? v : "";
+}
+
+/** One merchant banner. Every value is escaped like the rest of the page. */
+function bannerHtml(b: Banner, inGrid: boolean): string {
+  const image = /^https:\/\//i.test(b.imageUrl)
+    ? `<img src="${esc(b.imageUrl)}" alt="${esc(b.description || b.heading || "")}" loading="lazy">`
+    : "";
+  const text =
+    b.heading || b.content || b.buttonLabel
+      ? `<div class="adsf-banner__text">` +
+        (b.heading ? `<strong class="adsf-banner__heading">${esc(b.heading)}</strong>` : "") +
+        (b.content ? `<p class="adsf-banner__content">${esc(b.content)}</p>` : "") +
+        (b.buttonLabel ? `<span class="adsf-banner__button">${esc(b.buttonLabel)}</span>` : "") +
+        `</div>`
+      : "";
+  const bg = HEX_COLOR.test(b.backgroundColor) ? b.backgroundColor : "#f4f4f5";
+  const fg = HEX_COLOR.test(b.textColor) ? b.textColor : "#18181b";
+  const cls = `adsf-banner ${inGrid ? "adsf-banner--grid" : "adsf-banner--top"}`;
+  const href = bannerLink(b.targetUrl);
+  const inner = image + text;
+  const el = href
+    ? `<a class="${cls}" href="${esc(href)}" style="background:${bg};color:${fg}">${inner}</a>`
+    : `<div class="${cls}" style="background:${bg};color:${fg}">${inner}</div>`;
+  return inGrid ? `<li class="adsf-card">${el}</li>` : el;
 }
 
 function productCard(p: ProductHit, showVendor: boolean): string {

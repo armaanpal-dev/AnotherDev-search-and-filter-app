@@ -199,7 +199,7 @@ export default function SearchBanners() {
             <p id="banner-query-help" className="sb-help">Appears on the full search results page for a matching submitted query, ignoring case and extra spaces.</p>
             <div className="sb-field"><span id="banner-placement-label" style={{ fontSize:12, fontWeight:600 }}>Banner placement</span><div className="sb-placement" role="radiogroup" aria-labelledby="banner-placement-label"><label className="sb-placement-option"><input type="radio" name="placement" value="top" checked={values.placement === 'top'} onChange={change('placement')} /><div><strong>Top of results</strong><span>A wide image banner above products.</span></div></label><label className="sb-placement-option"><input type="radio" name="placement" value="grid" checked={values.placement === 'grid'} onChange={change('placement')} /><div><strong>Product grid</strong><span>A promotional tile between products.</span></div></label></div></div>
             {values.placement === 'grid' && field('position','Product grid position',undefined,{type:'number',required:true,min:1,max:10000,step:1})}
-            {values.placement === 'grid' && <p className="sb-help">Position 1 appears before the first product. Positions beyond the results are hidden. Banners do not replace products.</p>}
+            {values.placement === 'grid' && <p className="sb-help">Position 1 is the first tile in the grid, before the first product. If a search has fewer results than the position, the banner shows after the last product. Grid banners show on the first page of results only, and never replace a product.</p>}
             </div>
             <div className="sb-section">
             <h4><span className="sb-step">2</span>Banner content</h4>

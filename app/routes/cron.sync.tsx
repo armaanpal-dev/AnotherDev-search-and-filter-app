@@ -104,6 +104,7 @@ async function run(request: Request): Promise<Response> {
       void runFullSync(shop.id, admin as never, {
         productLimit:
           limits.productLimit === Infinity ? undefined : limits.productLimit,
+        planName: limits.name,
       }).catch((e) => {
         console.error(`[cron] sync failed for ${shop.domain}:`, e?.message);
       });

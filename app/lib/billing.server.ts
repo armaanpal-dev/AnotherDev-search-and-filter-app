@@ -5,14 +5,25 @@ import {
   isPlanKey,
   limitsForPlanName,
   planKeyFromSubscriptionName,
+  planFromSubscriptionNames,
+  planFromSubscriptionEvent,
   type PlanKey,
   type PlanLimits,
 } from "./plans";
+import { partnerBillingConfigured, partnerPlanForShop } from "./partner-billing.server";
 
 // The plan table itself lives in ./plans.ts, which has no server imports, so the
 // pricing page can render it in the browser. This module is the half that needs
 // the Shopify server SDK. Re-exported so server code keeps one import site.
-export { PLAN_LIMITS, PLAN_ORDER, isPlanKey, limitsForPlanName, planKeyFromSubscriptionName };
+export {
+  PLAN_LIMITS,
+  PLAN_ORDER,
+  isPlanKey,
+  limitsForPlanName,
+  planKeyFromSubscriptionName,
+  planFromSubscriptionNames,
+  planFromSubscriptionEvent,
+};
 export type { PlanKey, PlanLimits };
 
 /** The Shopify-side plan name for each paid tier. Free has no subscription. */
@@ -71,6 +82,10 @@ type BillingCheckResult = {
 };
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type BillingCheck = { check: (opts: any) => Promise<any> };
+type AdminGraphql = {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  graphql: (query: string, options?: { variables?: any }) => Promise<Response>;
+};
 
 /**
  * Resolve the shop's tier.
@@ -82,6 +97,10 @@ type BillingCheck = { check: (opts: any) => Promise<any> };
 export async function getPlanStatus(
   billing: BillingCheck,
   planOverride?: string | null,
+  // Pass the request's admin client and shop to read the plan from the Partner
+  // API, which is what Shopify App Pricing says to gate on. Ignored when the
+  // Partner API is not configured (see partner-billing.server.ts).
+  partner?: { admin: AdminGraphql; shopDomain: string },
 ): Promise<PlanStatus> {
   if (isPlanKey(planOverride)) {
     return {
@@ -90,6 +109,24 @@ export async function getPlanStatus(
       overridden: true,
       limits: PLAN_LIMITS[planOverride],
     };
+  }
+
+  if (partner && partnerBillingConfigured()) {
+    try {
+      const fromPartner = await partnerPlanForShop(partner.admin, partner.shopDomain);
+      if (fromPartner) {
+        return {
+          plan: fromPartner,
+          isPaid: fromPartner !== "free",
+          overridden: false,
+          limits: PLAN_LIMITS[fromPartner],
+        };
+      }
+    } catch (error) {
+      // Fall through to billing.check(): it is right in every case except a
+      // pending downgrade or a scheduled cancellation, which beats guessing.
+      console.error("[billing] Partner API plan lookup failed; using billing.check()", error);
+    }
   }
 
   let plan: PlanKey = "free";
@@ -106,24 +143,8 @@ export async function getPlanStatus(
     // creates these, this app no longer creates charges at all, and a merchant
     // cannot issue themselves a test subscription.
     const res = (await billing.check({ isTest: true })) as BillingCheckResult;
-    const subscriptions = res.appSubscriptions ?? [];
-
-    // A shop can hold more than one subscription mid-upgrade, so take the
-    // highest tier it holds rather than the first one Shopify happens to list.
-    let unrecognised = false;
-    for (const sub of subscriptions) {
-      const key = planKeyFromSubscriptionName(String(sub?.name ?? ""));
-      if (!key) {
-        unrecognised = true;
-        continue;
-      }
-      if (PLAN_ORDER.indexOf(key) > PLAN_ORDER.indexOf(plan)) plan = key;
-    }
-
-    // Shopify confirms a subscription but its name matches no tier: the shop is
-    // paying for something, so give it the entry tier rather than silently
-    // downgrading a paying merchant to Free.
-    if (plan === "free" && unrecognised) plan = "growth";
+    // Highest tier held wins; an unrecognised name is the entry paid tier.
+    plan = planFromSubscriptionNames((res.appSubscriptions ?? []).map((s) => String(s?.name ?? "")));
   } catch (error) {
     // Logged, not swallowed. This used to fail to Free in silence, so a broken
     // billing read looked exactly like a merchant who had never upgraded.

@@ -65,9 +65,9 @@ const shopify = shopifyApp({
       ],
       trialDays: 7,
     },
-    // Annual ($777) is sold only through the App Store pricing page: the
-    // in-app upgrade button creates a monthly charge, because nothing in the
-    // UI asks the merchant to choose a billing cycle.
+    // Yearly prices ($242 / $560 / $777) are chosen on Shopify's own plan page,
+    // which offers both cycles; nothing here needs to know about them. Custom
+    // has no free trial in the Partner Dashboard.
     [CUSTOM_PLAN]: {
       lineItems: [
         {
@@ -76,7 +76,7 @@ const shopify = shopifyApp({
           interval: BillingInterval.Every30Days,
         },
       ],
-      trialDays: 7,
+      trialDays: 0,
     },
   },
   future: {

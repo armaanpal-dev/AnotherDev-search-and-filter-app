@@ -30,7 +30,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 export const action = async ({ request }: ActionFunctionArgs) => {
   const { session, admin, billing } = await authenticate.admin(request);
   const shop = (await getShopByDomain(session.shop)) ?? (await ensureShop(session.shop));
-  const { limits } = await getPlanStatus(billing, shop.planOverride);
+  const { limits } = await getPlanStatus(billing, shop.planOverride, { admin, shopDomain: session.shop });
 
   // Double-clicking the button used to start a second sync that fought the first
   // for the same rows. `runFullSync` refuses when a live run exists, but check
@@ -42,6 +42,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   // Kick the sync off in the background; the page polls SyncState for progress.
   runFullSync(shop.id, admin as any, {
     productLimit: limits.productLimit === Infinity ? undefined : limits.productLimit,
+    planName: limits.name,
   }).catch((e) => {
     console.error("Full sync failed:", e);
   });

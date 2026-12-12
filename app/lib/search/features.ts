@@ -26,6 +26,8 @@ export interface BannerInput {
 
 export interface Banner extends BannerInput {
   id: string;
+  /** The image's alternative text, for shoppers using a screen reader. */
+  description?: string;
 }
 
 interface FormLike {

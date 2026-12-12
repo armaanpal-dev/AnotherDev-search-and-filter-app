@@ -1568,7 +1568,9 @@
   /** Search banners: "top" above the grid, "grid" inserted as a card. */
   function bannerHtml(b, inGrid) {
     var inner =
-      (b.imageUrl ? '<img src="' + esc(b.imageUrl) + '" alt="' + esc(b.heading || "") + '" loading="lazy">' : "") +
+      // The merchant's "Description / image alternative text" field is the alt
+      // text; the heading is only a fallback for banners saved without one.
+      (b.imageUrl ? '<img src="' + esc(b.imageUrl) + '" alt="' + esc(b.description || b.heading || "") + '" loading="lazy">' : "") +
       (b.heading || b.content || b.buttonLabel
         ? '<div class="adsf-banner__text">' +
           (b.heading ? '<strong class="adsf-banner__heading">' + esc(b.heading) + "</strong>" : "") +

@@ -5,6 +5,7 @@ import { authenticate } from "../shopify.server";
 import { getShopByDomain, ensureShop } from "../lib/shop.server";
 import { getSearchEngine } from "../lib/search/index.server";
 import { getShopConfig } from "../lib/search/config.server";
+import { collectionScope } from "../lib/proxy.server";
 import { languageLabel } from "../lib/search/languages";
 import { resolveSettings } from "../lib/settings";
 import { Card, Empty, Row, Stat, TILES } from "../components/ui";
@@ -40,6 +41,10 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const url = new URL(request.url);
   const term = (url.searchParams.get("q") ?? "").slice(0, 200);
   const collection = (url.searchParams.get("collection") ?? "").slice(0, 200);
+  // Every storefront shopper is in A/B group "a" or "b"; a rule limited to one
+  // group only applies to that group. Without a group here, preview never
+  // showed what a split-tested rule does.
+  const bucket = url.searchParams.get("bucket") === "b" ? "b" : "a";
   const sortRaw = url.searchParams.get("sort") ?? "relevance";
   const sort = (SORTS.some((s) => s.value === sortRaw) ? sortRaw : "relevance") as SortKey;
   // A merchant debugging "why does nothing come back" needs to be able to see
@@ -50,6 +55,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const settings = resolveSettings(shop.settings);
   const cfg = await getShopConfig(shop.id);
   const submitted = url.searchParams.has("q");
+  const hasSplitRules = cfg.rules.some((r) => r.variant !== "all");
 
   if (!submitted) {
     return {
@@ -58,6 +64,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       collection: "",
       sort,
       includeUnavailable,
+      bucket,
+      hasSplitRules,
       language: languageLabel(shop.searchLanguage),
       synonymCount: cfg.synonyms.length,
       ruleCount: cfg.rules.length,
@@ -72,10 +80,13 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     perPage: 20,
     sort,
     filters: {},
-    collection: collection || undefined,
+    // "all" is Shopify's virtual collection: the whole store, as on the storefront.
+    collection: collectionScope(collection),
     includeUnavailable: includeUnavailable || settings.showOutOfStock,
     typoTolerance: settings.typoTolerance,
     semantic: settings.semanticSearch,
+    variantAvailability: settings.variantAvailabilityFilter,
+    bucket,
     explain: true,
   });
 
@@ -85,6 +96,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     collection,
     sort,
     includeUnavailable,
+    bucket,
+    hasSplitRules,
     language: languageLabel(shop.searchLanguage),
     synonymCount: cfg.synonyms.length,
     ruleCount: cfg.rules.length,
@@ -152,6 +165,17 @@ export default function PreviewPage() {
               label="Include out-of-stock products"
               {...(d.includeUnavailable ? { checked: true } : {})}
             />
+            {d.hasSplitRules && (
+              <s-select
+                name="bucket"
+                label="Shopper group (A/B test)"
+                value={d.bucket}
+                details="Some merchandising rules only apply to one group. Each shopper is in group A or B."
+              >
+                <s-option value="a">Group A</s-option>
+                <s-option value="b">Group B</s-option>
+              </s-select>
+            )}
             <s-button variant="primary" type="submit">Run search</s-button>
           </s-stack>
         </Form>
@@ -184,7 +208,7 @@ export default function PreviewPage() {
               <s-paragraph>
                 A redirect rule sends this term straight to <s-text type="strong">{r.redirect}</s-text>,
                 so no results are shown. Manage it in{" "}
-                <s-link href="/app/merchandising">Merchandising</s-link>.
+                <s-link href="/app/search/redirects">Page redirects</s-link>.
               </s-paragraph>
             </s-banner>
           )}
@@ -289,7 +313,7 @@ export default function PreviewPage() {
                     </s-button>
                     <s-button
                       variant="secondary"
-                      href={`/app/merchandising?redirect=${encodeURIComponent(d.term)}`}
+                      href={`/app/search/redirects?query=${encodeURIComponent(d.term)}`}
                     >
                       Redirect it
                     </s-button>

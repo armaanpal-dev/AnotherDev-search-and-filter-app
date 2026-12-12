@@ -1,7 +1,7 @@
 import {useCompletedSubmission} from '../components/reference/useCompletedSubmission';
 import AdminNoSearchResults from '../components/reference/AdminNoSearchResults';
 import { useNavigate } from "react-router";
-import { useLoaderData, useFetcher, useNavigation, useActionData } from "react-router";
+import { useLoaderData, useFetcher, useNavigation, useActionData, useSearchParams } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { useState, useCallback, useMemo, useEffect } from "react";
 import { authenticate } from "../shopify.server";
@@ -95,7 +95,10 @@ export const action = async ({ request }) => {
     return { success: true, message: `${message}. Applying to search…` };
   } catch (error) {
     console.error("Synonym action error:", error);
-    return { error: error.message, status: 500 };
+    // Never show a raw Prisma message to the merchant.
+    if (error?.code === "P2002") return { error: "That word already has a synonym group. Edit the existing one.", status: 409 };
+    if (error?.code === "P2025") return { error: "That synonym group no longer exists. Refresh the page.", status: 404 };
+    return { error: "Could not save the synonym. Please try again.", status: 500 };
   }
 };
 
@@ -121,6 +124,18 @@ export default function SearchSynonyms() {
   
   // Table Search State
   const [searchQuery, setSearchQuery] = useState("");
+
+  // Analytics and Test search link here with ?prefill=<term> ("Add a
+  // synonym" for a search that found nothing): open the form with the term in.
+  const [searchParams] = useSearchParams();
+  const prefill = (searchParams.get("prefill") || "").trim().slice(0, 200);
+  useEffect(() => {
+    if (!prefill) return;
+    setEditingId(null);
+    setWord(prefill);
+    setSynonymsList("");
+    setIsModalOpen(true);
+  }, [prefill]);
 
   const isSubmitting = fetcher.state !== "idle";
   const isGlobalLoading = navigation.state !== "idle";

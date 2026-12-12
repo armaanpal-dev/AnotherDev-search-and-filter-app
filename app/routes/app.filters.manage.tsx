@@ -4,7 +4,7 @@ import { boundary } from "@shopify/shopify-app-react-router/server";
 import { authenticate } from "../shopify.server";
 import prisma from "../db.server";
 import { getShopByDomain, ensureShop } from "../lib/shop.server";
-import { invalidateShopConfig } from "../lib/search/config.server";
+import { invalidateShopConfig, DEFAULT_FILTERS } from "../lib/search/config.server";
 import { Stat, Row, Empty, TILES, useSaveToast } from "../components/ui";
 
 /** How a facet may be rendered. Anything else is a typo, not a choice. */
@@ -105,6 +105,12 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       };
     }
 
+    // The storefront range slider filters by price only. On any other facet it
+    // drew a 0–0 slider that silently filtered by price instead.
+    if (displayAs === "range" && source !== "price") {
+      return { error: "Numeric range is only available for the Price filter. Choose another display for this one." };
+    }
+
     if (intent === "edit") {
       // Scoped by shopId as well as id, so an id from another shop matches
       // nothing rather than editing someone else's row.
@@ -159,6 +165,14 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     }
   } else if (intent === "delete") {
     await prisma.filterConfig.deleteMany({ where: { id: String(form.get("id")), shopId: shop.id } });
+  } else if (intent === "restoreDefaults") {
+    // Adds back any default facet that is missing; facets already set up keep
+    // their labels, order and on/off state.
+    const count = await prisma.filterConfig.count({ where: { shopId: shop.id } });
+    await prisma.filterConfig.createMany({
+      data: DEFAULT_FILTERS.map((f, i) => ({ ...f, position: count + i, shopId: shop.id })),
+      skipDuplicates: true,
+    });
   } else if (intent === "addPreset") {
     const label = String(form.get("presetLabel") || "").trim().slice(0, 60);
     const raw = String(form.get("presetParams") || "").trim().replace(/^[?&]/, "");
@@ -300,9 +314,16 @@ export default function FiltersPage() {
             ))}
           </s-stack>
         ) : (
-          <Empty heading="No filters configured">
-            Add a facet below and it will appear beside your search results.
-          </Empty>
+          <s-stack direction="block" gap="base">
+            <Empty heading="No filters configured">
+              Shoppers see no filters beside your search results. Add a facet below, or restore the
+              default set (price, brand, type, availability and more).
+            </Empty>
+            <fetcher.Form method="post">
+              <input type="hidden" name="intent" value="restoreDefaults" />
+              <s-button type="submit" variant="secondary">Restore default filters</s-button>
+            </fetcher.Form>
+          </s-stack>
         )}
       </s-section>
 
@@ -410,7 +431,7 @@ export default function FiltersPage() {
         <s-paragraph>
           <s-text color="subdued">
             Swatch facets read their colours from{" "}
-            <s-link href="/app/settings/general">Settings</s-link>. Anything not mapped
+            <s-link href="/app/settings/general?tab=filters">Settings</s-link>. Anything not mapped
             there falls back to a built-in list of common colour names.
           </s-text>
         </s-paragraph>

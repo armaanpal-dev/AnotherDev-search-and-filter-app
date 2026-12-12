@@ -259,3 +259,39 @@ test("streamBulkJsonl skips malformed lines instead of aborting", async () => {
   await streamBulkJsonl(chunkedStream(withJunk), 10, async (b) => { seen.push(...b); });
   assert.equal(seen.length, 2);
 });
+
+/* ----------------------------------------- Liquid defusing: brace runs */
+// Pairs were replaced left to right, so a run of three braces kept a live pair:
+// "{{{x" became "{\u200b{{x". The search term reaches Liquid on the crawlable
+// results page, so that was shopper-controlled Liquid in the merchant's theme.
+const liquidMod = await bundleModule("../app/lib/search/normalize", "normalize-liquid-runs");
+const LIVE = /\{\{|\{%|\}\}|%\}/;
+
+test("stripLiquid leaves no live delimiter in runs of braces", () => {
+  for (const s of ["{{{x", "{{{{x}}}}", "}}}", "{{%", "%}}", "{%{%", "a{{{ shop.name |", "{{{{{"]) {
+    assert.doesNotMatch(liquidMod.stripLiquid(s), LIVE, `stripLiquid(${JSON.stringify(s)})`);
+  }
+});
+
+test("stripLiquidJson leaves no live delimiter in runs of braces", () => {
+  for (const s of ["{{{x", "{{{{x}}}}", "}}}", "{{%", "%}}", "{%{%", "a{{{ shop.name |"]) {
+    assert.doesNotMatch(liquidMod.stripLiquidJson(s), LIVE, `stripLiquidJson(${JSON.stringify(s)})`);
+  }
+});
+
+test("defusing does not touch text without delimiters", () => {
+  assert.equal(liquidMod.stripLiquid("red dress {size} 100%"), "red dress {size} 100%");
+  assert.equal(liquidMod.stripLiquidJson("a { b } c"), "a { b } c");
+});
+
+/* --------------------------------------------- /collections/all is unscoped */
+const proxyMod = await bundleModule("../app/lib/proxy.server", "proxy-server-scope");
+test("the virtual 'all' collection searches the whole store", () => {
+  assert.equal(proxyMod.collectionScope("all"), undefined);
+  assert.equal(proxyMod.collectionScope("ALL"), undefined);
+  assert.equal(proxyMod.collectionScope(""), undefined);
+  assert.equal(proxyMod.collectionScope(null), undefined);
+  assert.equal(proxyMod.collectionScope("summer-dresses"), "summer-dresses");
+  const sp = new URLSearchParams("q=red&collection=all");
+  assert.equal(proxyMod.parseSearchParams(sp, { perPage: 24 }).collection, undefined);
+});

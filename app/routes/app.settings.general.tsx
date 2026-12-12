@@ -29,7 +29,7 @@ import { ModeCard } from "../components/mode";
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { session, billing, admin } = await authenticate.admin(request);
   const shop = (await getShopByDomain(session.shop)) ?? (await ensureShop(session.shop));
-  const { limits } = await getPlanStatus(billing, shop.planOverride);
+  const { limits } = await getPlanStatus(billing, shop.planOverride, { admin, shopDomain: session.shop });
   const isPro = limits.semantic;
   const pixel = await getPixelState(admin);
   return {
@@ -208,7 +208,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     textColor: field("textColor"),
     highlightColor: field("highlightColor"),
     fontWeight: field("fontWeight"),
-    swatches: parseSwatchText(field("swatchText")),
+    // Read raw, not through field(): an emptied box is a deliberate "remove every
+    // swatch", and field() turned "" into "not submitted", which kept the old map.
+    swatches: present("swatchText") ? parseSwatchText(String(f.get("swatchText") ?? "")) : undefined,
   });
 
   // Stemming language and auto-sync are columns on Shop, not widget settings:
@@ -979,6 +981,7 @@ export default function SettingsPage() {
               common colour names, then to grey.
             </s-text>
           </s-paragraph>
+          <input type="hidden" name="_present.swatchText" value="1" />
           <s-text-area
             name="swatchText"
             label="Swatch map"

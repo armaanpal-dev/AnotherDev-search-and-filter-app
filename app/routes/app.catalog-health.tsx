@@ -5,11 +5,16 @@ import { authenticate } from "../shopify.server";
 import prisma from "../db.server";
 import { getShopByDomain, ensureShop } from "../lib/shop.server";
 import { compareCatalog } from "../lib/catalog-health";
+import { CATALOG_SCOPE_QUERY } from "../lib/sync/progress";
+import { limitsForPlanName } from "../lib/plans";
 import { Stat, Row, Empty, TILES } from "../components/ui";
 
+// Same scope as the sync (active AND published to the Online Store). Counting
+// every active product flagged unpublished ones as "missing" forever — a
+// re-index can never add them, because they have no storefront page.
 const HEALTH_QUERY = `#graphql
-  query CatalogHealth {
-    productsCount(query: "status:active", limit: null) {
+  query CatalogHealth($scope: String!) {
+    productsCount(query: $scope, limit: null) {
       count
       precision
     }
@@ -22,7 +27,7 @@ const HEALTH_QUERY = `#graphql
         }
       }
     }
-    products(first: 50, sortKey: UPDATED_AT, reverse: true, query: "status:active") {
+    products(first: 50, sortKey: UPDATED_AT, reverse: true, query: $scope) {
       nodes {
         legacyResourceId
         title
@@ -37,7 +42,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const run = new URL(request.url).searchParams.get("run") === "1";
   if (!run) return { ran: false as const };
 
-  const res = await admin.graphql(HEALTH_QUERY);
+  const res = await admin.graphql(HEALTH_QUERY, { variables: { scope: CATALOG_SCOPE_QUERY } });
   const json: any = await res.json();
   if (json.errors?.length) return { ran: true as const, error: "Shopify did not answer. Try again in a minute." };
   const d = json.data;
@@ -56,8 +61,15 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   ]);
   const indexedAt = new Map(indexed.map((p) => [p.productId, p.productUpdatedAt?.toISOString() ?? null]));
 
+  // A plan that indexes fewer products than the store has is not drift, and a
+  // re-index cannot "fix" it. Compare against what the plan can hold, and skip
+  // per-product "missing" checks: which products fill the limit is arbitrary.
+  const limits = limitsForPlanName(shop.planOverride ?? shop.planName);
+  const shopifyCount: number = d.productsCount.count;
+  const capped = Number.isFinite(limits.productLimit) && shopifyCount > limits.productLimit;
+
   const issues = compareCatalog({
-    shopifyActive: d.productsCount.count,
+    shopifyActive: capped ? limits.productLimit : shopifyCount,
     indexedActive,
     collections: d.collections.nodes.map((c: any, i: number) => ({
       handle: c.handle,
@@ -65,7 +77,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       shopify: c.productsCount?.count ?? 0,
       indexed: collCounts[i],
     })),
-    recent: d.products.nodes.map((p: any) => ({
+    recent: capped ? [] : d.products.nodes.map((p: any) => ({
       productId: String(p.legacyResourceId),
       title: p.title,
       shopifyUpdatedAt: p.updatedAt,
@@ -75,8 +87,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
   return {
     ran: true as const,
-    shopifyActive: d.productsCount.count as number,
+    shopifyActive: shopifyCount,
     indexedActive,
+    planCap: capped ? { name: limits.name, limit: limits.productLimit } : null,
     checkedCollections: handles.length,
     checkedProducts: ids.length,
     issues,
@@ -104,11 +117,21 @@ export default function CatalogHealthPage() {
 
       {data.ran && "error" in data && data.error && <s-banner tone="critical">{data.error}</s-banner>}
 
+      {data.ran && "planCap" in data && data.planCap && (
+        <s-banner tone="info" heading={`Your ${data.planCap.name} plan indexes up to ${data.planCap.limit.toLocaleString()} products`}>
+          <s-paragraph>
+            Your store has {data.shopifyActive.toLocaleString()} active, published products, so the
+            index holds the first {data.planCap.limit.toLocaleString()}. That is expected, not a sync
+            problem. <s-link href="/app/plans">Upgrade your plan</s-link> to index the rest.
+          </s-paragraph>
+        </s-banner>
+      )}
+
       {data.ran && "issues" in data && data.issues && (
         <>
           <s-section heading="Result">
             <s-grid gridTemplateColumns={TILES} gap="large-100">
-              <Stat label="Active in Shopify" value={String(data.shopifyActive)} />
+              <Stat label="Active and published in Shopify" value={String(data.shopifyActive)} />
               <Stat label="Active in index" value={String(data.indexedActive)} />
               <Stat label="Collections checked" value={String(data.checkedCollections)} />
               <Stat
@@ -133,7 +156,7 @@ export default function CatalogHealthPage() {
                 ))}
                 <s-paragraph>
                   <s-text color="subdued">
-                    A full re-index on the <s-link href="/app/sync">Index</s-link> page fixes all of these.
+                    A full re-index from the <s-link href="/app">Dashboard</s-link> fixes all of these.
                   </s-text>
                 </s-paragraph>
               </s-stack>

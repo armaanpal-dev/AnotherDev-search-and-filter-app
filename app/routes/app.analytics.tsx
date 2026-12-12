@@ -11,7 +11,7 @@ import { Stat, Row, Bar, Empty, Card, TILES, WIDE } from "../components/ui";
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { session, billing, admin } = await authenticate.admin(request);
   const shop = (await getShopByDomain(session.shop)) ?? (await ensureShop(session.shop));
-  const { plan, limits } = await getPlanStatus(billing, shop.planOverride);
+  const { plan, limits } = await getPlanStatus(billing, shop.planOverride, { admin, shopDomain: session.shop });
 
   const url = new URL(request.url);
 
@@ -111,7 +111,7 @@ export default function AnalyticsPage() {
             <s-paragraph>
               Checkout runs on Shopify&rsquo;s own domain, so measuring which searches
               lead to orders needs a small pixel. Turn it on in{" "}
-              <s-link href="/app/settings/general">Settings</s-link> and this page starts
+              <s-link href="/app/settings/general?tab=advanced">Settings</s-link> and this page starts
               reporting search-driven revenue.
             </s-paragraph>
           </s-banner>
@@ -254,7 +254,7 @@ export default function AnalyticsPage() {
                         </s-button>
                         <s-button
                           variant="secondary"
-                          href={`/app/merchandising?redirect=${encodeURIComponent(z.term)}`}
+                          href={`/app/search/redirects?query=${encodeURIComponent(z.term)}`}
                         >
                           Redirect
                         </s-button>

@@ -347,7 +347,10 @@ export function resolveSettings(stored: unknown): WidgetSettings {
     variantAvailabilityFilter: bool(s.variantAvailabilityFilter, DEFAULT_SETTINGS.variantAvailabilityFilter),
     customCss: code(s.customCss, 20000).replace(/<\/?style/gi, ""),
     customJs: code(s.customJs, 20000).replace(/<\/script/gi, ""),
-    wishlistGrowth: bool(s.wishlistGrowth, DEFAULT_SETTINGS.wishlistGrowth),
+    // The Wishlist Growth integration was removed from the admin (Dec 2026), so
+    // nothing can switch it off any more. A value stored before that must not
+    // keep the heart button on the storefront: always off.
+    wishlistGrowth: false,
     accentColor: color(s.accentColor, DEFAULT_SETTINGS.accentColor),
     backgroundColor: color(s.backgroundColor, DEFAULT_SETTINGS.backgroundColor),
     textColor: color(s.textColor, DEFAULT_SETTINGS.textColor),

@@ -1,7 +1,7 @@
 import type { LoaderFunctionArgs } from "react-router";
 import { authenticate } from "../shopify.server";
 import { getSearchEngine } from "../lib/search/index.server";
-import { jsonCors, loadProxyShop } from "../lib/proxy.server";
+import { collectionScope, jsonCors, loadProxyShop } from "../lib/proxy.server";
 import type { RecommendationKind } from "../lib/search/types";
 
 const KINDS: RecommendationKind[] = [
@@ -52,7 +52,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     kind,
     productId: url.searchParams.get("productId")?.slice(0, 32) || undefined,
     seenProductIds,
-    collection: url.searchParams.get("collection")?.slice(0, 200) || undefined,
+    collection: collectionScope(url.searchParams.get("collection")),
     limit,
     includeUnavailable: shop.settings.showOutOfStock,
   });

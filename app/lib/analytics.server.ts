@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import prisma from "../db.server";
 import { normalizeQuery } from "./search/normalize";
+import { limitsForPlanName } from "./plans";
 
 // Raw events are kept a little beyond the longest plan window so a merchant
 // upgrading from Free to Pro immediately sees history rather than a blank chart.
@@ -30,12 +31,17 @@ const PRUNE_INTERVAL_MS = 24 * 60 * 60 * 1000;
 export async function pruneAnalytics(shopId: string): Promise<number> {
   const shop = await prisma.shop.findUnique({
     where: { id: shopId },
-    select: { analyticsPrunedAt: true },
+    select: { analyticsPrunedAt: true, planName: true, planOverride: true },
   });
   const last = shop?.analyticsPrunedAt;
   if (last && Date.now() - last.getTime() < PRUNE_INTERVAL_MS) return 0;
 
-  const cutoff = new Date(Date.now() - RETENTION_DAYS * 24 * 60 * 60 * 1000);
+  // Never prune inside what the shop's plan shows: its analytics window plus
+  // the "previous period" it is compared with. A flat 180 days left Custom's
+  // advertised one-year view holding half a year, with no comparison at all.
+  const planDays = limitsForPlanName(shop?.planOverride ?? shop?.planName).analyticsDays;
+  const retentionDays = Math.max(RETENTION_DAYS, planDays * 2);
+  const cutoff = new Date(Date.now() - retentionDays * 24 * 60 * 60 * 1000);
   const { count } = await prisma.searchEvent.deleteMany({
     where: { shopId, createdAt: { lt: cutoff } },
   });

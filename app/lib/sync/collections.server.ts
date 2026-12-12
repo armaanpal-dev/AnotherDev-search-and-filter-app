@@ -26,14 +26,23 @@ export async function syncCollectionsAndPages(
   return { collections, pages };
 }
 
+// Only what shoppers can open: collections and pages published to the Online
+// Store. Hidden ones used to be indexed too, so autocomplete offered them and
+// the link went to a 404. Anything no longer listed is removed below.
+const PUBLISHED = "published_status:published";
+
 async function syncCollections(shopId: string, admin: AdminGraphql): Promise<number> {
   let cursor: string | null = null;
   const seen: string[] = [];
+  // Whether the walk reached the end. Only then is "not seen" the same as
+  // "gone or hidden" — and only then is the cleanup safe, even when nothing
+  // was seen at all (a store whose collections are all hidden).
+  let complete = true;
   do {
     const res = await admin.graphql(
       `#graphql
-      query Collections($cursor: String) {
-        collections(first: 100, after: $cursor) {
+      query Collections($cursor: String, $query: String) {
+        collections(first: 100, after: $cursor, query: $query) {
           edges {
             cursor
             node {
@@ -45,11 +54,14 @@ async function syncCollections(shopId: string, admin: AdminGraphql): Promise<num
           pageInfo { hasNextPage endCursor }
         }
       }`,
-      { variables: { cursor } },
+      { variables: { cursor, query: PUBLISHED } },
     );
     const json = await res.json();
     const conn = json.data?.collections;
-    if (!conn) break;
+    if (!conn) {
+      complete = false;
+      break;
+    }
     for (const edge of conn.edges ?? []) {
       const n = edge.node;
       const collectionId = gidId(n.id);
@@ -65,9 +77,9 @@ async function syncCollections(shopId: string, admin: AdminGraphql): Promise<num
     cursor = conn.pageInfo?.hasNextPage ? conn.pageInfo.endCursor : null;
   } while (cursor);
 
-  // Drop collections that no longer exist. Chunked: `notIn` sends one bind
-  // parameter per id, and Postgres caps a statement at 65535 of them.
-  if (seen.length) {
+  // Drop collections that no longer exist or are hidden. Chunked: `notIn`
+  // sends one bind parameter per id, and Postgres caps a statement at 65535.
+  if (complete) {
     await deleteMissing("collection", shopId, seen);
   }
   return seen.length;
@@ -106,21 +118,25 @@ export async function upsertCollectionRow(
 async function syncPages(shopId: string, admin: AdminGraphql): Promise<number> {
   let cursor: string | null = null;
   const seen: string[] = [];
+  let complete = true;
   do {
     const res = await admin.graphql(
       `#graphql
-      query Pages($cursor: String) {
-        pages(first: 100, after: $cursor) {
+      query Pages($cursor: String, $query: String) {
+        pages(first: 100, after: $cursor, query: $query) {
           edges { cursor node { id handle title } }
           pageInfo { hasNextPage endCursor }
         }
       }`,
-      { variables: { cursor } },
+      { variables: { cursor, query: PUBLISHED } },
     );
     const json = await res.json();
     if (json.errors) throw new Error(JSON.stringify(json.errors).slice(0, 200));
     const conn = json.data?.pages;
-    if (!conn) break;
+    if (!conn) {
+      complete = false;
+      break;
+    }
     for (const edge of conn.edges ?? []) {
       const n = edge.node;
       const pageId = gidId(n.id);
@@ -134,7 +150,7 @@ async function syncPages(shopId: string, admin: AdminGraphql): Promise<number> {
     cursor = conn.pageInfo?.hasNextPage ? conn.pageInfo.endCursor : null;
   } while (cursor);
 
-  if (seen.length) {
+  if (complete) {
     await deleteMissing("page", shopId, seen);
   }
   return seen.length;
@@ -145,6 +161,30 @@ async function syncPages(shopId: string, admin: AdminGraphql): Promise<number> {
  * bind parameter. Reads the stored ids (small tables) and deletes the difference
  * in bounded chunks.
  */
+/**
+ * A collection's handle changed: move every stored reference to the new one.
+ *
+ * Products, merchandising rules and filter groups all store collections by
+ * handle. Without this, a renamed collection kept its old handle on every
+ * product until the next full sync — so collection-page search for the new
+ * handle found nothing, and rules and filter groups for it stopped applying.
+ */
+export async function renameCollectionHandle(shopId: string, from: string, to: string) {
+  if (!from || !to || from === to) return;
+  await prisma.$executeRaw`
+    UPDATE "Product"
+    SET "collections" = array_replace("collections", ${from}, ${to})
+    WHERE "shopId" = ${shopId} AND ${from} = ANY("collections")`;
+  await prisma.$executeRaw`
+    UPDATE "FilterGroup"
+    SET "collections" = array_replace("collections", ${from}, ${to})
+    WHERE "shopId" = ${shopId} AND ${from} = ANY("collections")`;
+  await prisma.merchandisingRule.updateMany({
+    where: { shopId, triggerCollection: from },
+    data: { triggerCollection: to },
+  });
+}
+
 async function deleteMissing(
   model: "collection" | "page",
   shopId: string,

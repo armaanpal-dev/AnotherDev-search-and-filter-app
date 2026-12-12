@@ -47,11 +47,13 @@ export function escapeLike(s: string): string {
  * staying invisible to the shopper.
  */
 export function stripLiquid(s: string): string {
+  // Lookaheads, not pair matches: replacing "{{" pairs left to right turned
+  // "{{{x" into "{\u200b{{x", which still holds a live "{{". Breaking after
+  // EVERY "{" that precedes "{" or "%" (and after every "}" or "%" that
+  // precedes "}") leaves no delimiter in a run of any length.
   return String(s ?? "")
-    .replace(/\{\{/g, "{​{")
-    .replace(/\}\}/g, "}​}")
-    .replace(/\{%/g, "{​%")
-    .replace(/%\}/g, "%​}");
+    .replace(/\{(?=[{%])/g, "{​")
+    .replace(/[}%](?=\})/g, "$&​");
 }
 
 /**
@@ -71,10 +73,9 @@ export function stripLiquid(s: string): string {
  */
 export function stripLiquidJson(s: string): string {
   return String(s ?? "")
-    .replace(/\{\{/g, "{ {")
-    .replace(/\}\}/g, "} }")
-    .replace(/\{%/g, "{ %")
-    .replace(/%\}/g, "% }");
+    // Same lookahead rule as stripLiquid, with a visible space.
+    .replace(/\{(?=[{%])/g, "{ ")
+    .replace(/[}%](?=\})/g, "$& ");
 }
 
 /**

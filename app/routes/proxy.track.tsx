@@ -138,7 +138,14 @@ export async function action({ request }: ActionFunctionArgs) {
   // search this action belongs to, and the previous code fell back to updating
   // EVERY event that shared the query string — which marked unrelated shoppers'
   // searches as converted and made the reported rate meaningless.
-  if (sessionToken) {
+  //
+  // A click with no query did not come from a search: a recommendation rail,
+  // or a collection page browsed without typing anything. It used to fall
+  // through to "this shopper's latest search" and was credited as a click on
+  // whatever they had searched earlier — inflating that query's click-through
+  // rate with clicks it never earned. It still counts toward popularity below.
+  const searchClick = type !== "click" || !!normalized;
+  if (sessionToken && searchClick) {
     const target = await prisma.searchEvent.findFirst({
       where: {
         shopId: shop.id,

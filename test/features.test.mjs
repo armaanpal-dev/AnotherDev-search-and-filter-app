@@ -137,6 +137,53 @@ test("merch CSV round-trips rules", () => {
   assert.equal(rows[0].priority, 5);
 });
 
+test("merch CSV keeps conditions, schedule, A/B group and global rules", () => {
+  const conditions = [{ field: "tag", op: "eq", value: "new, \"hot\"", action: "boost", weight: 7 }];
+  const rules = [
+    { name: "Spring", triggerQuery: "dress", triggerCollection: null, pinnedProductIds: [], boostedProductIds: [],
+      buriedProductIds: [], hiddenProductIds: [], priority: 0, active: true, conditions,
+      startsAt: "2026-03-01T00:00:00.000Z", endsAt: "2026-03-31T23:59:59.999Z", variant: "b" },
+    // No trigger: applies to every search.
+    { name: "Everywhere", triggerQuery: null, triggerCollection: null, pinnedProductIds: [], boostedProductIds: [],
+      buriedProductIds: ["9"], hiddenProductIds: [], priority: 1, active: false, conditions: [], startsAt: null,
+      endsAt: null, variant: "all" },
+  ];
+  const { rows, errors } = csv.parseRulesCsv(csv.exportRulesCsv(rules));
+  assert.deepEqual(errors, []);
+  assert.equal(rows.length, 2);
+  assert.deepEqual(rows[0].conditions, conditions);
+  assert.equal(rows[0].startsAt.toISOString(), "2026-03-01T00:00:00.000Z");
+  assert.equal(rows[0].endsAt.toISOString(), "2026-03-31T23:59:59.999Z");
+  assert.equal(rows[0].variant, "b");
+  assert.equal(rows[1].triggerQuery, null);
+  assert.deepEqual(rows[1].buriedProductIds, ["9"]);
+  assert.equal(rows[1].active, false);
+});
+
+test("merch CSV still imports files without the newer columns", () => {
+  const text = "name,trigger_query,pinned\nOld,shoes,1 2\n";
+  const { rows, errors } = csv.parseRulesCsv(text);
+  assert.deepEqual(errors, []);
+  assert.deepEqual(rows[0].conditions, []);
+  assert.equal(rows[0].startsAt, null);
+  assert.equal(rows[0].variant, "all");
+});
+
+test("merch CSV rejects bad conditions, dates and groups row by row", () => {
+  const text = "name,trigger_query,conditions,starts_at,ends_at,variant\n" +
+    "A,shoes,{not json,,,\n" +
+    "B,shoes,,2026-13-01x,,\n" +
+    "C,shoes,,2026-05-02,2026-05-01,\n" +
+    "D,shoes,,,,c\n" +
+    "E,,,,,\n" +
+    "F,shoes,,2026-05-01,2026-05-01,a\n";
+  const { rows, errors } = csv.parseRulesCsv(text);
+  assert.equal(errors.length, 5);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].name, "F");
+  assert.equal(rows[0].variant, "a");
+});
+
 test("merch CSV reports bad rows and keeps good ones", () => {
   const text = "name,trigger_query,trigger_collection,pinned,boosted,buried,hidden,priority,active\n" +
     ",shoes,,1,,,,0,true\n" +

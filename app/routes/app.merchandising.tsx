@@ -3,6 +3,7 @@ import type { ActionFunctionArgs, HeadersFunction, LoaderFunctionArgs } from "re
 import { useLoaderData, useFetcher, useSearchParams } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { authenticate } from "../shopify.server";
+import type { Prisma } from "@prisma/client";
 import prisma from "../db.server";
 import { getShopByDomain, ensureShop } from "../lib/shop.server";
 import { invalidateShopConfig } from "../lib/search/config.server";
@@ -27,9 +28,9 @@ const CONDITION_FIELDS = [
 ];
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
-  const { session, billing } = await authenticate.admin(request);
+  const { session, billing, admin } = await authenticate.admin(request);
   const shop = (await getShopByDomain(session.shop)) ?? (await ensureShop(session.shop));
-  const { limits } = await getPlanStatus(billing, shop.planOverride);
+  const { limits } = await getPlanStatus(billing, shop.planOverride, { admin, shopDomain: session.shop });
   const isPro = limits.merchandising;
 
   const [rules, syncState] = await Promise.all([
@@ -109,10 +110,10 @@ function parseWhen(v: FormDataEntryValue | null, edge: "start" | "end" = "start"
 }
 
 export const action = async ({ request }: ActionFunctionArgs) => {
-  const { session, billing } = await authenticate.admin(request);
+  const { session, billing, admin } = await authenticate.admin(request);
   const shop = (await getShopByDomain(session.shop)) ?? (await ensureShop(session.shop));
   // Gate on the capability so the tier boundary lives in one place.
-  const { limits } = await getPlanStatus(billing, shop.planOverride);
+  const { limits } = await getPlanStatus(billing, shop.planOverride, { admin, shopDomain: session.shop });
   if (!limits.merchandising) {
     return { error: "Merchandising is available on the Growth and Pro plans." };
   }
@@ -177,7 +178,14 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       errors.push(`${parsed.rows.length - room} row(s) not imported: a store can have at most 500 rules.`);
     }
     if (rows.length) {
-      await prisma.merchandisingRule.createMany({ data: rows.map((r) => ({ shopId: shop.id, ...r })) });
+      await prisma.merchandisingRule.createMany({
+        data: rows.map((r) => ({
+          shopId: shop.id,
+          ...r,
+          // Plain objects, already sanitised by the CSV parser.
+          conditions: r.conditions as unknown as Prisma.InputJsonValue,
+        })),
+      });
     }
     invalidateShopConfig(shop.id);
     if (errors.length) {
@@ -237,8 +245,11 @@ export default function MerchandisingPage() {
   const showRules = true;
   const showImport = !view || view === "rules";
   const visibleRules = rules.filter((r) => {
-    if (scope === "search" && !r.triggerQuery) return false;
-    if (scope === "collection" && !r.triggerCollection) return false;
+    // A rule with neither trigger applies everywhere (search AND collections),
+    // so it belongs in both lists. Filtering on "has this trigger" hid it from
+    // both, leaving a live rule nobody could find to edit or delete.
+    if (scope === "search" && !r.triggerQuery && r.triggerCollection) return false;
+    if (scope === "collection" && !r.triggerCollection && r.triggerQuery) return false;
     if (view === "pinning" && !r.pinnedProductIds.length) return false;
     return true;
   });
@@ -252,6 +263,10 @@ export default function MerchandisingPage() {
             Pin products to the top of results, boost or bury by relevance, hide products,
             schedule a rule for a sale window, A/B test two strategies, and set search
             redirects. Growth, Pro and Custom all include these controls.
+          </s-paragraph>
+          <s-paragraph>
+            Rules you created on a paid plan are kept but paused: shoppers see
+            normal results until you upgrade again.
           </s-paragraph>
           <s-button slot="primary-action" href="/app/plans" variant="primary">
             See plans
@@ -377,7 +392,9 @@ export default function MerchandisingPage() {
           <s-text color="subdued">
             Move rules between stores or edit many at once in a spreadsheet. Columns:
             name, trigger_query, trigger_collection, pinned, boosted, buried, hidden
-            (space-separated product ids), priority, active.
+            (space-separated product ids), priority, active, conditions (as exported),
+            starts_at and ends_at (YYYY-MM-DD), variant (all, a or b). Only name is required;
+            importing adds rules and never changes existing ones.
           </s-text>
         </s-paragraph>
         <s-stack direction="inline" gap="small-300">

@@ -1,9 +1,17 @@
 import type { ActionFunctionArgs } from "react-router";
-import { authenticate } from "../shopify.server";
-import prisma from "../db.server";
+import { authenticate, unauthenticated } from "../shopify.server";
+import { savePlanChange } from "../lib/sync/plan-change.server";
 import { getShopByDomain } from "../lib/shop.server";
-import { invalidateShopConfig } from "../lib/search/config.server";
-import { planKeyFromSubscriptionName, type PlanKey } from "../lib/billing.server";
+import { planFromSubscriptionNames, planFromSubscriptionEvent, type PlanKey } from "../lib/billing.server";
+import {
+  forgetPartnerPlan,
+  partnerBillingConfigured,
+  partnerPlanForShop,
+} from "../lib/partner-billing.server";
+
+type AdminGraphql = {
+  graphql: (query: string, options?: { variables?: any }) => Promise<Response>;
+};
 
 /**
  * app_subscriptions/update — the merchant's plan changed.
@@ -13,34 +21,66 @@ import { planKeyFromSubscriptionName, type PlanKey } from "../lib/billing.server
  * webhook that column only refreshed when someone opened the admin, so a
  * cancelled or expired subscription kept serving Pro features indefinitely —
  * and a merchant who upgraded had to open the app before it took effect.
+ *
+ * The webhook is treated as a SIGNAL, not as the answer. One plan change sends
+ * two of them — the new plan's charge ACTIVE and the old one's CANCELLED — "in
+ * either order" (Shopify App Pricing docs). Reading the plan off each payload
+ * meant that when the CANCELLED one arrived last, a merchant who had just
+ * upgraded from Growth to Pro was put on Free. So each delivery re-reads the
+ * shop's current plan, and the order no longer matters.
  */
 export const action = async ({ request }: ActionFunctionArgs) => {
   const { shop, topic, payload } = await authenticate.webhook(request);
 
-  const sub = (payload as any)?.app_subscription;
-  const status = String(sub?.status ?? "").toUpperCase();
-  // ACTIVE is the only status that entitles anything. PENDING (awaiting
-  // merchant approval), CANCELLED, EXPIRED, FROZEN and DECLINED all mean the
-  // shop drops to Free. The subscription NAME decides which paid tier it is.
-  const named = String(sub?.name ?? "");
-  // Tolerant of how the plan's Display name is actually spelled in the Partner
-  // Dashboard — see planKeyFromSubscriptionName. An exact comparison also read
-  // the Free plan's own subscription as unrecognised, which upgraded a merchant
-  // who had just downgraded.
-  const match = planKeyFromSubscriptionName(named);
-  // An unrecognised name still means the shop is paying for something, so the
-  // entry tier is the floor. Never drop a paying merchant to Free here.
-  const paid: PlanKey = match ?? "growth";
-  const plan = status === "ACTIVE" ? paid : "free";
-
   const shopRow = await getShopByDomain(shop);
   // An operator override outranks billing; leave it alone.
-  if (shopRow?.planOverride) return new Response();
-  if (shopRow && shopRow.planName !== plan) {
-    await prisma.shop.update({ where: { id: shopRow.id }, data: { planName: plan } });
-    invalidateShopConfig(shopRow.id);
-    console.log(`${topic}: ${shop} is now on the ${plan} plan (${status})`);
+  if (!shopRow || shopRow.planOverride) return new Response();
+
+  let admin: AdminGraphql | null = null;
+  try {
+    admin = (await unauthenticated.admin(shop)).admin as never;
+  } catch (e: any) {
+    console.error(`${topic}: no admin session for ${shop}:`, e?.message ?? e);
   }
+
+  const plan = (admin && (await currentPlan(admin, shop))) ?? planFromSubscriptionEvent(payload, shopRow.planName);
+
+  // Saved only if nobody else (the admin page the merchant just returned to)
+  // saved it first; an upgrade then indexes what the old limit left out,
+  // without the merchant pressing Sync again. Never fails the webhook.
+  await savePlanChange({ shopId: shopRow.id, fromPlan: shopRow.planName, toPlan: plan, admin });
 
   return new Response();
 };
+
+/**
+ * The shop's plan right now: the Partner API when configured (what the merchant
+ * pays for), otherwise the app's active subscriptions (what billing.check()
+ * reads). null when neither could be read.
+ */
+async function currentPlan(admin: AdminGraphql, shop: string): Promise<PlanKey | null> {
+  if (partnerBillingConfigured()) {
+    forgetPartnerPlan(shop);
+    try {
+      const p = await partnerPlanForShop(admin, shop);
+      if (p) return p;
+    } catch (e: any) {
+      console.error(`[billing] Partner API lookup failed for ${shop}:`, e?.message ?? e);
+    }
+  }
+  try {
+    const res = await admin.graphql(`#graphql
+      query currentPlanForWebhook {
+        currentAppInstallation { activeSubscriptions { name status } }
+      }`);
+    const json: any = await res.json();
+    const subs = json?.data?.currentAppInstallation?.activeSubscriptions;
+    if (!Array.isArray(subs)) return null;
+    return planFromSubscriptionNames(
+      subs.filter((s: any) => String(s?.status ?? "").toUpperCase() === "ACTIVE").map((s: any) => String(s?.name ?? "")),
+    );
+  } catch (e: any) {
+    console.error(`[billing] could not read subscriptions for ${shop}:`, e?.message ?? e);
+    return null;
+  }
+}

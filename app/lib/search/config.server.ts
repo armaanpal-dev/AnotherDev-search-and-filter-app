@@ -4,17 +4,11 @@ import { normalizeQuery } from "./normalize";
 import { TtlCache } from "../cache.server";
 import { resolveSettings, type WidgetSettings } from "../settings";
 import { toTsConfig, type SearchLanguage } from "./languages";
+import { limitsForPlanName } from "../plans";
 import type { Banner, BlacklistRule, FilterGroupLite, MergeRule } from "./features";
 
-/** A single attribute-driven merchandising clause. */
-export interface MerchCondition {
-  // "tag" | "vendor" | "productType" | "collection" | "available" | "option:Color"
-  field: string;
-  op: "eq" | "neq" | "contains";
-  value: string;
-  action: "boost" | "bury" | "hide" | "pin";
-  weight: number;
-}
+import { sanitizeConditions, type MerchCondition } from "../merch/conditions";
+export type { MerchCondition };
 
 export interface MerchRule {
   id: string;
@@ -114,21 +108,7 @@ export const DEFAULT_FILTERS: FilterConfigLite[] = [
 
 /** Defensive parse — `conditions` is merchant-authored JSON in a Json column. */
 function parseConditions(raw: unknown): MerchCondition[] {
-  if (!Array.isArray(raw)) return [];
-  const ops = new Set(["eq", "neq", "contains"]);
-  const actions = new Set(["boost", "bury", "hide", "pin"]);
-  return raw
-    .filter((c: any) => c && typeof c.field === "string" && typeof c.value === "string")
-    .filter((c: any) => ops.has(c.op) && actions.has(c.action))
-    .map((c: any) => ({
-      field: String(c.field),
-      op: c.op as MerchCondition["op"],
-      value: String(c.value),
-      action: c.action as MerchCondition["action"],
-      // Clamp: an unbounded weight would let one rule dominate every score.
-      weight: Math.max(0, Math.min(20, Number(c.weight) || 5)),
-    }))
-    .slice(0, 20);
+  return sanitizeConditions(raw);
 }
 
 /** Merchant swatch map lives in Shop.settings so it needs no extra table. */
@@ -189,9 +169,13 @@ async function loadShopConfig(shopId: string): Promise<ShopConfig> {
     prisma.filterGroup.findMany({ where: { shopId, active: true }, orderBy: { createdAt: "asc" }, take: 200 }),
   ]);
 
+  // Keyed the way the engine looks banners up (normalizeQuery strips accents).
+  // The admin stores the query with accents kept, so a banner for "café" was
+  // filed under "café" and looked up as "cafe" — it never showed.
   const bannerMap = new Map<string, Banner[]>();
   for (const b of banners) {
-    const list = bannerMap.get(b.query) ?? [];
+    const key = normalizeQuery(b.query);
+    const list = bannerMap.get(key) ?? [];
     list.push({
       id: b.id,
       query: b.query,
@@ -199,16 +183,23 @@ async function loadShopConfig(shopId: string): Promise<ShopConfig> {
       position: b.position,
       imageUrl: b.imageUrl,
       targetUrl: b.targetUrl,
+      description: b.description,
       heading: b.heading,
       content: b.content,
       buttonLabel: b.buttonLabel,
       backgroundColor: b.backgroundColor,
       textColor: b.textColor,
     });
-    bannerMap.set(b.query, list);
+    bannerMap.set(key, list);
   }
 
   const settings = resolveSettings(shop?.settings);
+  // Paid search tools are enforced here, where the storefront reads them, not
+  // only in the admin. Otherwise a redirect created on Free (the redirects page
+  // never checked the plan) went live, and a merchant who downgraded kept every
+  // merchandising rule running — hidden products stayed hidden — with the admin
+  // showing only a paywall. The rows are kept, so upgrading again restores them.
+  const limits = limitsForPlanName(shop?.planName);
 
   const cfg: ShopConfig = {
     planName: shop?.planName ?? "free",
@@ -220,8 +211,10 @@ async function loadShopConfig(shopId: string): Promise<ShopConfig> {
       input: null,
       terms: [s.word, ...s.synonyms.split(",")].map((t) => t.trim()).filter(Boolean),
     })),
-    redirects: new Map(redirects.map((r) => [normalizeQuery(r.query), r.redirect.targetUrl])),
-    rules: rules.map((r) => ({
+    redirects: limits.redirects
+      ? new Map(redirects.map((r) => [normalizeQuery(r.query), r.redirect.targetUrl]))
+      : new Map(),
+    rules: (limits.merchandising ? rules : []).map((r) => ({
       id: r.id,
       name: r.name,
       triggerQuery: r.triggerQuery ? normalizeQuery(r.triggerQuery) : null,
@@ -237,15 +230,20 @@ async function loadShopConfig(shopId: string): Promise<ShopConfig> {
       variant: r.variant === "a" || r.variant === "b" ? r.variant : "all",
     })),
     presets: presets.map((p) => ({ label: p.label, params: p.params })),
-    filters: filters.length
-      ? filters.map((f) => ({
+    // No fallback to DEFAULT_FILTERS: every shop is seeded with them when it is
+    // created, so an empty list means the merchant removed every facet — and
+    // the storefront must show none, not quietly bring the defaults back.
+    filters: filters.map((f) => ({
           source: f.source,
           label: f.label,
-          displayAs: f.displayAs as FilterConfigLite["displayAs"],
+          // Range is a price-only control on the storefront; a non-price facet
+          // saved as "range" before that was enforced shows as a checkbox list.
+          displayAs: (f.displayAs === "range" && f.source !== "price"
+            ? "checkbox"
+            : f.displayAs) as FilterConfigLite["displayAs"],
           position: f.position,
           enabled: f.enabled,
-        }))
-      : DEFAULT_FILTERS,
+        })),
     collectionTitles: new Map(collections.map((c) => [c.handle, c.title])),
     swatches: parseSwatches((settings as any).swatches),
     banners: bannerMap,

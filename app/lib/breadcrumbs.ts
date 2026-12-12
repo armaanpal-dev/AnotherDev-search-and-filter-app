@@ -12,6 +12,7 @@ const SECTIONS = {
   analytics: { label: "Analytics", href: "/app/analytics" },
   collections: { label: "Collections", href: "/app/collections" },
   settings: { label: "Settings", href: "/app/settings" },
+  plans: { label: "Plans", href: "/app/plans" },
 } as const;
 type Section = keyof typeof SECTIONS;
 
@@ -70,7 +71,8 @@ function locate(path: string, q: URLSearchParams): { section: Section; page: str
     case "/app/catalog-health":
       return { section: "settings", page: "Catalog check" };
     case "/app/plans":
-      return { section: "settings", page: "Plans" };
+      // Its own nav section again, as it was before the hub redesign.
+      return { section: "plans", page: null };
     default:
       return null;
   }

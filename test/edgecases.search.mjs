@@ -36,13 +36,17 @@ async function check(name, fn) {
 }
 
 async function cleanup() {
+  // Search tools are keyed by shop domain and do not cascade from Shop.
+  await prisma.synonym.deleteMany({ where: { shop: DOMAIN } });
+  await prisma.searchRedirect.deleteMany({ where: { shop: DOMAIN } });
   const s = await prisma.shop.findUnique({ where: { domain: DOMAIN } });
   if (s) await prisma.shop.delete({ where: { id: s.id } });
 }
 
 try {
   await cleanup();
-  const shop = await prisma.shop.create({ data: { domain: DOMAIN } });
+  // Pro: merchandising rules and redirects only apply on plans that include them.
+  const shop = await prisma.shop.create({ data: { domain: DOMAIN, planName: "pro" } });
   const SID = shop.id;
 
   const base = { shopId: SID, available: true, currencyCode: "INR", status: "ACTIVE" };
@@ -67,8 +71,10 @@ try {
   await prisma.collection.create({ data: { shopId: SID, collectionId: "c2", handle: "cafe-collection", title: "Café Collection", productCount: 3 } });
   await prisma.page.create({ data: { shopId: SID, pageId: "p1", handle: "about-us", title: "About Us" } });
   await prisma.page.create({ data: { shopId: SID, pageId: "p2", handle: "shipping", title: "Shipping Policy" } });
-  await prisma.synonym.create({ data: { shopId: SID, type: "multiway", terms: ["tee", "t-shirt", "tshirt"] } });
-  await prisma.redirect.create({ data: { shopId: SID, query: "gift", url: "/pages/gift" } });
+  await prisma.synonym.create({ data: { shop: DOMAIN, word: "tee", synonyms: "t-shirt,tshirt" } });
+  await prisma.searchRedirect.create({
+    data: { shop: DOMAIN, targetUrl: "/pages/gift", queries: { create: [{ shop: DOMAIN, query: "gift" }] } },
+  });
   await prisma.merchandisingRule.create({ data: { shopId: SID, name: "pin latte for widget", triggerQuery: "widget", pinnedProductIds: ["1"], active: true } });
   await prisma.filterConfig.createMany({ data: [
     { shopId: SID, source: "vendor", label: "Brand", displayAs: "checkbox", position: 0, enabled: true },
@@ -177,6 +183,21 @@ try {
   await check("synonym: 'tee' finds the t-shirt", async () => {
     const r = await S({ term: "tee" });
     assert.ok(r.hits.some((h) => h.handle === "cotton-tee"));
+  });
+  await check("Free plan: redirects and merchandising rules are not applied", async () => {
+    // Both are paid features. A redirect made on Free, or a rule left over
+    // from a downgrade, must not reach shoppers; upgrading restores them.
+    await prisma.shop.update({ where: { id: SID }, data: { planName: "free" } });
+    invalidateShopConfig(SID);
+    try {
+      const gift = await S({ term: "gift" });
+      assert.equal(gift.redirect ?? null, null);
+      const widget = await S({ term: "widget", includeUnavailable: true });
+      assert.ok(!widget.hits.some((h) => h.pinned), "no pinned hits on Free");
+    } finally {
+      await prisma.shop.update({ where: { id: SID }, data: { planName: "pro" } });
+      invalidateShopConfig(SID);
+    }
   });
   await check("merchandising pin: 'widget' pins latte first", async () => {
     const r = await S({ term: "widget", includeUnavailable: true });
